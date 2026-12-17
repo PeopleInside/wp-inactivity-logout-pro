@@ -158,3 +158,17 @@
 .wpinact-btn-primary:hover {
   background: #1d4ed8;
 }
+
+.wpinact-btn:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+@keyframes wpinactPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+.wpinact-overlay.wpinact-visible .wpinact-modal-icon {
+  animation: wpinactPulse 2s ease-in-out infinite;
+}

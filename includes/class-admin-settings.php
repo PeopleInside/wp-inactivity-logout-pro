@@ -110,9 +110,29 @@ class AdminSettings {
             }
         }
 
+        $existing = get_option( self::OPTION_NAME, [] );
+        if ( ! is_array( $existing ) ) {
+            $existing = [];
+        }
+
         $clean['enable_closed_tab_guard'] = ! empty( $input['enable_closed_tab_guard'] );
         $clean['enable_audio_alert']      = ! empty( $input['enable_audio_alert'] );
+        $clean['enable_title_alert']      = ! empty( $input['enable_title_alert'] );
         $clean['enable_multi_tab_sync']   = ! empty( $input['enable_multi_tab_sync'] );
+
+        $valid_presets = [ 'soft_chime', 'warm_bell', 'gentle_marimba', 'calm_droplet', 'classic_chime' ];
+        $raw_preset    = sanitize_key( $input['audio_sound_preset'] ?? 'soft_chime' );
+        $clean['audio_sound_preset'] = in_array( $raw_preset, $valid_presets, true ) ? $raw_preset : 'soft_chime';
+
+        $repeat_count = isset( $input['audio_repeat_count'] ) ? absint( $input['audio_repeat_count'] ) : 3;
+        $clean['audio_repeat_count'] = max( 1, min( 10, $repeat_count ) );
+
+        $valid_redirects = [ 'login_notice', 'front_page', 'custom_url' ];
+        $raw_redirect    = $input['redirect_type'] ?? ( $existing['redirect_type'] ?? 'login_notice' );
+        $clean['redirect_type'] = in_array( $raw_redirect, $valid_redirects, true ) ? $raw_redirect : 'login_notice';
+        $clean['custom_redirect_url'] = isset( $input['custom_redirect_url'] )
+            ? esc_url_raw( $input['custom_redirect_url'] )
+            : ( isset( $existing['custom_redirect_url'] ) ? esc_url_raw( $existing['custom_redirect_url'] ) : '' );
 
         $valid_areas = [ 'all', 'admin_only', 'frontend_only' ];
         $clean['enforce_area'] = in_array( $input['enforce_area'] ?? 'all', $valid_areas, true )
@@ -134,13 +154,14 @@ class AdminSettings {
         foreach ( [ 'it', 'en' ] as $lang ) {
             $source = $input["strings_{$lang}"] ?? [];
             $clean["strings_{$lang}"] = [
-                'modal_title'      => sanitize_text_field( $source['modal_title'] ?? '' ),
-                'modal_message'    => sanitize_textarea_field( $source['modal_message'] ?? '' ),
-                'countdown_label'  => sanitize_text_field( $source['countdown_label'] ?? '' ),
-                'btn_stay_login'   => sanitize_text_field( $source['btn_stay_login'] ?? '' ),
-                'btn_logout_now'   => sanitize_text_field( $source['btn_logout_now'] ?? '' ),
-                'loggedout_notice' => sanitize_text_field( $source['loggedout_notice'] ?? '' ),
-                'closed_tab_notice'=> sanitize_text_field( $source['closed_tab_notice'] ?? '' ),
+                'modal_title'       => sanitize_text_field( $source['modal_title'] ?? '' ),
+                'modal_message'     => sanitize_textarea_field( $source['modal_message'] ?? '' ),
+                'countdown_label'   => sanitize_text_field( $source['countdown_label'] ?? '' ),
+                'btn_stay_login'    => sanitize_text_field( $source['btn_stay_login'] ?? '' ),
+                'btn_logout_now'    => sanitize_text_field( $source['btn_logout_now'] ?? '' ),
+                'loggedout_notice'  => sanitize_text_field( $source['loggedout_notice'] ?? '' ),
+                'closed_tab_notice' => sanitize_text_field( $source['closed_tab_notice'] ?? '' ),
+                'tab_alert_title'   => sanitize_text_field( $source['tab_alert_title'] ?? '' ),
             ];
         }
 
@@ -294,9 +315,64 @@ class AdminSettings {
                         <tr>
                             <th scope="row"><?php echo $is_it ? 'Avviso Acustico' : 'Audio Alert'; ?></th>
                             <td>
-                                <label for="enable_audio_alert">
+                                <label for="enable_audio_alert" style="display:block;margin-bottom:12px;">
                                     <input type="checkbox" id="enable_audio_alert" name="wpinact_settings[enable_audio_alert]" value="1" <?php checked( ! empty( $settings['enable_audio_alert'] ) ); ?> />
-                                    <?php echo $is_it ? 'Riproduci un breve segnale acustico alla comparsa del popup' : 'Play a discreet audio chime when the warning popup appears'; ?>
+                                    <?php echo $is_it ? 'Riproduci un segnale acustico locale alla comparsa del popup di avviso' : 'Play a local audio chime when the warning popup appears'; ?>
+                                </label>
+
+                                <?php
+                                $current_preset = $settings['audio_sound_preset'] ?? 'soft_chime';
+                                $current_repeat = max( 1, min( 10, (int) ( $settings['audio_repeat_count'] ?? 3 ) ) );
+                                $sound_presets  = [
+                                    'soft_chime'     => $is_it ? 'Campanello Dolce (Predefinito - Non stressante)' : 'Soft Chime (Default - Gentle)',
+                                    'warm_bell'      => $is_it ? 'Campana Calda (Armonico)' : 'Warm Bell (Harmonic)',
+                                    'gentle_marimba' => $is_it ? 'Marimba Leggera (Morbido)' : 'Gentle Marimba (Mellow)',
+                                    'calm_droplet'   => $is_it ? 'Goccia Calma (Discreto)' : 'Calm Droplet (Subtle)',
+                                    'classic_chime'  => $is_it ? 'Segnale Classico (Due toni)' : 'Classic Chime (Two-tone)',
+                                ];
+                                ?>
+
+                                <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:8px;">
+                                    <div>
+                                        <label for="audio_sound_preset" style="display:block;font-weight:600;margin-bottom:4px;">
+                                            <?php echo $is_it ? 'Suono locale:' : 'Local sound:'; ?>
+                                        </label>
+                                        <select id="audio_sound_preset" name="wpinact_settings[audio_sound_preset]">
+                                            <?php foreach ( $sound_presets as $preset_key => $preset_label ) : ?>
+                                                <option value="<?php echo esc_attr( $preset_key ); ?>" <?php selected( $current_preset, $preset_key ); ?>>
+                                                    <?php echo esc_html( $preset_label ); ?>
+                                                </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <button type="button" id="wpinact-test-sound" class="button button-secondary" style="margin-left:6px;">
+                                            <?php echo $is_it ? 'Prova suono' : 'Preview sound'; ?>
+                                        </button>
+                                    </div>
+
+                                    <div>
+                                        <label for="audio_repeat_count" style="display:block;font-weight:600;margin-bottom:4px;">
+                                            <?php echo $is_it ? 'Ripetizioni:' : 'Repetitions:'; ?>
+                                        </label>
+                                        <input type="number" id="audio_repeat_count" name="wpinact_settings[audio_repeat_count]" value="<?php echo esc_attr( (string) $current_repeat ); ?>" min="1" max="10" step="1" class="small-text" />
+                                        <span><?php echo $is_it ? 'volte (consigliato: 3)' : 'times (recommended: 3)'; ?></span>
+                                    </div>
+                                </div>
+                                <p class="description" style="margin-top:8px;">
+                                    <?php echo $is_it
+                                        ? 'Tutti i suoni sono generati localmente dal browser (nessun file esterno). Le ripetizioni si interrompono subito se clicchi "Rimani connesso".'
+                                        : 'All sounds are synthesized locally in the browser (no external audio files). Repetitions stop immediately when clicking "Stay Logged In".'; ?>
+                                </p>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <th scope="row"><?php echo $is_it ? 'Avviso Barra del Titolo' : 'Title Bar & Tab Alert'; ?></th>
+                            <td>
+                                <label for="enable_title_alert">
+                                    <input type="checkbox" id="enable_title_alert" name="wpinact_settings[enable_title_alert]" value="1" <?php checked( ! empty( $settings['enable_title_alert'] ) ); ?> />
+                                    <?php echo $is_it
+                                        ? 'Fai lampeggiare il titolo della scheda con il conteggio e mostra un’icona di attenzione nella favicon durante l’avviso'
+                                        : 'Flash the browser tab title with the countdown and show an attention icon in the favicon during the warning'; ?>
                                 </label>
                             </td>
                         </tr>
@@ -354,8 +430,16 @@ class AdminSettings {
                             <td><input type="text" name="wpinact_settings[strings_it][btn_logout_now]" value="<?php echo esc_attr( $it['btn_logout_now'] ?? '' ); ?>" class="regular-text" /></td>
                         </tr>
                         <tr>
+                            <th scope="row"><label>Avviso Disconnessione (Login)</label></th>
+                            <td><input type="text" name="wpinact_settings[strings_it][loggedout_notice]" value="<?php echo esc_attr( $it['loggedout_notice'] ?? '' ); ?>" class="large-text" /></td>
+                        </tr>
+                        <tr>
                             <th scope="row"><label>Avviso Scheda Chiusa (Login)</label></th>
                             <td><input type="text" name="wpinact_settings[strings_it][closed_tab_notice]" value="<?php echo esc_attr( $it['closed_tab_notice'] ?? '' ); ?>" class="large-text" /></td>
+                        </tr>
+                        <tr>
+                            <th scope="row"><label>Testo Lampeggiante Barra Titolo</label></th>
+                            <td><input type="text" name="wpinact_settings[strings_it][tab_alert_title]" value="<?php echo esc_attr( $it['tab_alert_title'] ?? '' ); ?>" class="regular-text" /></td>
                         </tr>
                     </table>
                 </div>
@@ -387,8 +471,16 @@ class AdminSettings {
                             <td><input type="text" name="wpinact_settings[strings_en][btn_logout_now]" value="<?php echo esc_attr( $en['btn_logout_now'] ?? '' ); ?>" class="regular-text" /></td>
                         </tr>
                         <tr>
+                            <th scope="row"><label>Inactivity Logout Notice (Login)</label></th>
+                            <td><input type="text" name="wpinact_settings[strings_en][loggedout_notice]" value="<?php echo esc_attr( $en['loggedout_notice'] ?? '' ); ?>" class="large-text" /></td>
+                        </tr>
+                        <tr>
                             <th scope="row"><label>Closed Tab Notice (Login)</label></th>
                             <td><input type="text" name="wpinact_settings[strings_en][closed_tab_notice]" value="<?php echo esc_attr( $en['closed_tab_notice'] ?? '' ); ?>" class="large-text" /></td>
+                        </tr>
+                        <tr>
+                            <th scope="row"><label>Flashing Tab Title Text</label></th>
+                            <td><input type="text" name="wpinact_settings[strings_en][tab_alert_title]" value="<?php echo esc_attr( $en['tab_alert_title'] ?? '' ); ?>" class="regular-text" /></td>
                         </tr>
                     </table>
                 </div>
@@ -563,6 +655,61 @@ class AdminSettings {
 
                 // Allinea immediatamente i limiti e il testo all'apertura della pagina
                 validateLimits();
+            }
+
+            var testSoundBtn = document.getElementById('wpinact-test-sound');
+            var presetSelect = document.getElementById('audio_sound_preset');
+            var previewAudioCtx = null;
+
+            function playPreviewTone(ctx, freqStart, freqEnd, startOffset, duration, type, peakGain) {
+                var now = ctx.currentTime + startOffset;
+                var osc = ctx.createOscillator();
+                var gain = ctx.createGain();
+                osc.type = type || 'sine';
+                osc.frequency.setValueAtTime(freqStart, now);
+                if (freqEnd && freqEnd !== freqStart) {
+                    osc.frequency.exponentialRampToValueAtTime(freqEnd, now + duration);
+                }
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.linearRampToValueAtTime(peakGain || 0.07, now + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration + 0.02);
+            }
+
+            if (testSoundBtn && presetSelect) {
+                testSoundBtn.addEventListener('click', function() {
+                    var AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) return;
+                    try {
+                        if (!previewAudioCtx) {
+                            previewAudioCtx = new AudioCtx();
+                        }
+                        if (previewAudioCtx.state === 'suspended') {
+                            previewAudioCtx.resume();
+                        }
+                        var preset = presetSelect.value || 'soft_chime';
+                        if (preset === 'warm_bell') {
+                            playPreviewTone(previewAudioCtx, 440.0, 440.0, 0.0, 0.55, 'sine', 0.07);
+                            playPreviewTone(previewAudioCtx, 659.25, 659.25, 0.04, 0.50, 'sine', 0.035);
+                        } else if (preset === 'gentle_marimba') {
+                            playPreviewTone(previewAudioCtx, 392.0, 392.0, 0.0, 0.22, 'triangle', 0.07);
+                            playPreviewTone(previewAudioCtx, 587.33, 587.33, 0.18, 0.30, 'sine', 0.06);
+                        } else if (preset === 'calm_droplet') {
+                            playPreviewTone(previewAudioCtx, 698.46, 523.25, 0.0, 0.32, 'sine', 0.065);
+                            playPreviewTone(previewAudioCtx, 523.25, 523.25, 0.22, 0.28, 'sine', 0.04);
+                        } else if (preset === 'classic_chime') {
+                            playPreviewTone(previewAudioCtx, 587.33, 587.33, 0.0, 0.16, 'sine', 0.07);
+                            playPreviewTone(previewAudioCtx, 880.0, 880.0, 0.15, 0.32, 'sine', 0.07);
+                        } else {
+                            playPreviewTone(previewAudioCtx, 523.25, 523.25, 0.0, 0.24, 'sine', 0.06);
+                            playPreviewTone(previewAudioCtx, 659.25, 659.25, 0.14, 0.28, 'sine', 0.055);
+                            playPreviewTone(previewAudioCtx, 783.99, 783.99, 0.28, 0.36, 'sine', 0.045);
+                        }
+                    } catch (e) {}
+                });
             }
         })();
         </script>
