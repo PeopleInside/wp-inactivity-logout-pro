@@ -21,7 +21,45 @@ class AdminSettings {
     public function init() {
         add_action( 'admin_menu', [ $this, 'register_menu_page' ] );
         add_action( 'admin_init', [ $this, 'register_settings' ] );
+        add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_preview_assets' ] );
+        add_action( 'admin_post_wpinact_clear_logs', [ $this, 'handle_clear_logs' ] );
         add_filter( 'plugin_action_links_' . plugin_basename( WPINACT_PLUGIN_FILE ), [ $this, 'add_action_links' ] );
+    }
+
+    public function handle_clear_logs() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'Unauthorized access.', 'wp-inactivity-logout-pro' ) );
+        }
+
+        check_admin_referer( 'wpinact_clear_logs_action', 'wpinact_clear_logs_nonce' );
+
+        if ( class_exists( __NAMESPACE__ . '\ActivityLogger' ) ) {
+            ActivityLogger::clear_logs();
+        }
+
+        $redirect = add_query_arg(
+            [
+                'page'                 => self::PAGE_SLUG,
+                'wpinact_logs_cleared' => '1',
+            ],
+            admin_url( 'options-general.php' )
+        ) . '#wpinact-tab-log';
+
+        wp_safe_redirect( $redirect );
+        exit;
+    }
+
+    public function enqueue_admin_preview_assets( $hook_suffix ) {
+        if ( 'settings_page_' . self::PAGE_SLUG !== $hook_suffix ) {
+            return;
+        }
+
+        wp_enqueue_style(
+            'wpinact-modal-css',
+            WPINACT_PLUGIN_URL . 'assets/css/inactivity-modal.css',
+            [],
+            WPINACT_VERSION
+        );
     }
 
     public function register_menu_page() {
@@ -115,10 +153,18 @@ class AdminSettings {
             $existing = [];
         }
 
-        $clean['enable_closed_tab_guard'] = ! empty( $input['enable_closed_tab_guard'] );
-        $clean['enable_audio_alert']      = ! empty( $input['enable_audio_alert'] );
-        $clean['enable_title_alert']      = ! empty( $input['enable_title_alert'] );
-        $clean['enable_multi_tab_sync']   = ! empty( $input['enable_multi_tab_sync'] );
+        $clean['enable_closed_tab_guard']     = ! empty( $input['enable_closed_tab_guard'] );
+        $clean['enable_audio_alert']          = ! empty( $input['enable_audio_alert'] );
+        $clean['enable_audio_loop']           = ! empty( $input['enable_audio_loop'] );
+        $clean['enable_title_alert']          = ! empty( $input['enable_title_alert'] );
+        $clean['enable_desktop_notification'] = ! empty( $input['enable_desktop_notification'] );
+        $clean['enable_multi_tab_sync']       = ! empty( $input['enable_multi_tab_sync'] );
+        $clean['return_to_last_page']         = ! empty( $input['return_to_last_page'] );
+        $clean['disable_logout_redirect']     = ! empty( $input['disable_logout_redirect'] );
+        $clean['enable_activity_log']         = ! empty( $input['enable_activity_log'] );
+
+        $log_max = isset( $input['log_max_entries'] ) ? absint( $input['log_max_entries'] ) : 200;
+        $clean['log_max_entries'] = max( 10, min( 500, $log_max ) );
 
         $valid_presets = [ 'soft_chime', 'warm_bell', 'gentle_marimba', 'calm_droplet', 'classic_chime' ];
         $raw_preset    = sanitize_key( $input['audio_sound_preset'] ?? 'soft_chime' );
@@ -133,6 +179,22 @@ class AdminSettings {
         $clean['custom_redirect_url'] = isset( $input['custom_redirect_url'] )
             ? esc_url_raw( $input['custom_redirect_url'] )
             : ( isset( $existing['custom_redirect_url'] ) ? esc_url_raw( $existing['custom_redirect_url'] ) : '' );
+
+        $valid_designs = Core::get_valid_popup_designs();
+        $raw_design    = sanitize_key( $input['popup_design'] ?? ( $existing['popup_design'] ?? 'classic_card' ) );
+        $clean['popup_design'] = in_array( $raw_design, $valid_designs, true ) ? $raw_design : 'classic_card';
+
+        $valid_modes = [ 'light', 'dark', 'auto' ];
+        $raw_mode    = sanitize_key( $input['popup_color_mode'] ?? ( $existing['popup_color_mode'] ?? 'auto' ) );
+        $clean['popup_color_mode'] = in_array( $raw_mode, $valid_modes, true ) ? $raw_mode : 'auto';
+
+        $valid_light_themes = Core::get_valid_light_themes();
+        $raw_light_theme    = sanitize_key( $input['popup_light_theme'] ?? ( $existing['popup_light_theme'] ?? 'classic_blue' ) );
+        $clean['popup_light_theme'] = in_array( $raw_light_theme, $valid_light_themes, true ) ? $raw_light_theme : 'classic_blue';
+
+        $valid_dark_themes = Core::get_valid_dark_themes();
+        $raw_dark_theme    = sanitize_key( $input['popup_dark_theme'] ?? ( $existing['popup_dark_theme'] ?? 'dark_blue' ) );
+        $clean['popup_dark_theme'] = in_array( $raw_dark_theme, $valid_dark_themes, true ) ? $raw_dark_theme : 'dark_blue';
 
         $valid_areas = [ 'all', 'admin_only', 'frontend_only' ];
         $clean['enforce_area'] = in_array( $input['enforce_area'] ?? 'all', $valid_areas, true )
@@ -154,14 +216,17 @@ class AdminSettings {
         foreach ( [ 'it', 'en' ] as $lang ) {
             $source = $input["strings_{$lang}"] ?? [];
             $clean["strings_{$lang}"] = [
-                'modal_title'       => sanitize_text_field( $source['modal_title'] ?? '' ),
-                'modal_message'     => sanitize_textarea_field( $source['modal_message'] ?? '' ),
-                'countdown_label'   => sanitize_text_field( $source['countdown_label'] ?? '' ),
-                'btn_stay_login'    => sanitize_text_field( $source['btn_stay_login'] ?? '' ),
-                'btn_logout_now'    => sanitize_text_field( $source['btn_logout_now'] ?? '' ),
-                'loggedout_notice'  => sanitize_text_field( $source['loggedout_notice'] ?? '' ),
-                'closed_tab_notice' => sanitize_text_field( $source['closed_tab_notice'] ?? '' ),
-                'tab_alert_title'   => sanitize_text_field( $source['tab_alert_title'] ?? '' ),
+                'modal_title'           => sanitize_text_field( $source['modal_title'] ?? '' ),
+                'modal_message'         => sanitize_textarea_field( $source['modal_message'] ?? '' ),
+                'countdown_label'       => sanitize_text_field( $source['countdown_label'] ?? '' ),
+                'btn_stay_login'        => sanitize_text_field( $source['btn_stay_login'] ?? '' ),
+                'btn_logout_now'        => sanitize_text_field( $source['btn_logout_now'] ?? '' ),
+                'loggedout_notice'      => sanitize_text_field( $source['loggedout_notice'] ?? '' ),
+                'closed_tab_notice'     => sanitize_text_field( $source['closed_tab_notice'] ?? '' ),
+                'tab_alert_title'       => sanitize_text_field( $source['tab_alert_title'] ?? '' ),
+                'loggedout_popup_title' => sanitize_text_field( $source['loggedout_popup_title'] ?? '' ),
+                'btn_login_again'       => sanitize_text_field( $source['btn_login_again'] ?? '' ),
+                'btn_close_popup'       => sanitize_text_field( $source['btn_close_popup'] ?? '' ),
             ];
         }
 
@@ -182,11 +247,64 @@ class AdminSettings {
 
         $it = $settings['strings_it'] ?? [];
         $en = $settings['strings_en'] ?? [];
+        $active_strings = $is_it ? $it : $en;
+
+        $popup_designs = [
+            'classic_card'   => [
+                'label' => $is_it ? 'Card Classica' : 'Classic Card',
+                'desc'  => $is_it ? 'Icona orologio, timer classico, sfocatura media.' : 'Clock icon, classic timer box, medium blur.',
+            ],
+            'modern_banner'  => [
+                'label' => $is_it ? 'Banner Moderno' : 'Modern Banner',
+                'desc'  => $is_it ? 'Icona campana, barra timer orizzontale, sfocatura leggera.' : 'Bell icon, horizontal timer bar, light blur.',
+            ],
+            'minimal_clean'  => [
+                'label' => $is_it ? 'Minimale Essenziale' : 'Minimal Clean',
+                'desc'  => $is_it ? 'Compatto, linea superiore colorata, velo leggero.' : 'Compact card, top accent line, light veil.',
+            ],
+            'radial_ring'    => [
+                'label' => $is_it ? 'Anello Circolare Neon' : 'Radial Neon Ring',
+                'desc'  => $is_it ? 'Icona scudo, timer ad anello animato, sfocatura cinema.' : 'Shield icon, circular SVG countdown ring, deep blur.',
+            ],
+            'split_hero'     => [
+                'label' => $is_it ? 'Pannello Bicolore Split' : 'Split Hero Panel',
+                'desc'  => $is_it ? 'Icona clessidra, colonna colorata con timer integrato.' : 'Hourglass icon, two-column gradient hero layout.',
+            ],
+            'digital_blocks' => [
+                'label' => $is_it ? 'Display Digitale a Blocchi' : 'Digital Split Blocks',
+                'desc'  => $is_it ? 'Icona allerta, cifre MM:SS a blocchi, vignettatura scura.' : 'Alert icon, split MM:SS digital blocks, dark vignette.',
+            ],
+            'floating_glass' => [
+                'label' => $is_it ? 'Vetro Sospeso' : 'Floating Glass',
+                'desc'  => $is_it ? 'Icona lucchetto, vetro satinato intenso e pulsanti pill.' : 'Lock icon, heavy frosted glass and pill buttons.',
+            ],
+            'bottom_bar'     => [
+                'label' => $is_it ? 'Banner Basso (Non Bloccante)' : 'Bottom Bar (Non-Blocking)',
+                'desc'  => $is_it ? 'Barra compatta a fondo pagina: non copre e non sfoca il sito.' : 'Compact bottom dock bar: leaves page visible and clickable.',
+            ],
+        ];
+
+        $light_themes = [
+            'classic_blue'  => [ 'label' => $is_it ? 'Blu Classico' : 'Classic Blue', 'bg' => '#ffffff', 'accent' => '#2563eb' ],
+            'emerald_mint'  => [ 'label' => $is_it ? 'Verde Smeraldo' : 'Emerald Mint', 'bg' => '#ffffff', 'accent' => '#059669' ],
+            'amber_warm'    => [ 'label' => $is_it ? 'Ambra Calda' : 'Warm Amber', 'bg' => '#fffdf8', 'accent' => '#d97706' ],
+            'indigo_pro'    => [ 'label' => $is_it ? 'Indaco Elegante' : 'Indigo Pro', 'bg' => '#ffffff', 'accent' => '#4f46e5' ],
+            'crimson_alert' => [ 'label' => $is_it ? 'Rosso Sicurezza' : 'Crimson Alert', 'bg' => '#ffffff', 'accent' => '#dc2626' ],
+        ];
+
+        $dark_themes = [
+            'dark_blue'     => [ 'label' => $is_it ? 'Blu Scuro' : 'Dark Blue', 'bg' => '#0c1a36', 'accent' => '#3b82f6' ],
+            'dark_orange'   => [ 'label' => $is_it ? 'Arancione Scuro' : 'Dark Orange', 'bg' => '#261206', 'accent' => '#ea580c' ],
+            'dark_charcoal' => [ 'label' => $is_it ? 'Antracite Scuro' : 'Dark Charcoal', 'bg' => '#18181b', 'accent' => '#3b82f6' ],
+            'dark_emerald'  => [ 'label' => $is_it ? 'Verde Notte' : 'Dark Emerald', 'bg' => '#062019', 'accent' => '#10b981' ],
+            'dark_purple'   => [ 'label' => $is_it ? 'Viola Notte' : 'Dark Purple', 'bg' => '#160e29', 'accent' => '#8b5cf6' ],
+        ];
         ?>
         <div class="wrap wpinact-settings-wrap">
             <h1 style="display:flex;align-items:center;gap:10px;margin-bottom:15px;">
                 <span class="dashicons dashicons-shield" style="font-size:32px;width:32px;height:32px;color:#2271b1;"></span>
                 <span><?php echo $is_it ? 'WP Inactivity Logout Pro - Impostazioni' : 'WP Inactivity Logout Pro - Settings'; ?></span>
+                <span style="font-size:12px;font-weight:600;background:#f0f6fc;color:#2271b1;border:1px solid #c5d9ed;padding:2px 8px;border-radius:12px;">v<?php echo esc_html( WPINACT_VERSION ); ?></span>
             </h1>
 
             <div class="notice notice-info inline" style="margin: 15px 0 20px;">
@@ -197,11 +315,21 @@ class AdminSettings {
                 </p>
             </div>
 
+            <?php if ( isset( $_GET['wpinact_logs_cleared'] ) && '1' === sanitize_text_field( wp_unslash( (string) $_GET['wpinact_logs_cleared'] ) ) ) : ?>
+                <div class="notice notice-success is-dismissible" style="margin: 10px 0 18px;">
+                    <p><?php echo esc_html( $is_it ? 'Storico dei log svuotato con successo.' : 'Activity log cleared successfully.' ); ?></p>
+                </div>
+            <?php endif; ?>
+
             <!-- TAB HEADERS CON GESTIONE JAVASCRIPT -->
             <h2 class="nav-tab-wrapper wpinact-nav-tabs">
                 <a href="#wpinact-tab-general" class="nav-tab nav-tab-active" data-tab="wpinact-tab-general">
                     <span class="dashicons dashicons-clock" style="vertical-align:text-top;margin-right:3px;"></span>
-                    <?php echo $is_it ? 'Generale &amp; Timeout' : 'General &amp; Timeout'; ?>
+                    <?php echo $is_it ? 'Generale &amp; Logout' : 'General &amp; Logout'; ?>
+                </a>
+                <a href="#wpinact-tab-appearance" class="nav-tab" data-tab="wpinact-tab-appearance">
+                    <span class="dashicons dashicons-art" style="vertical-align:text-top;margin-right:3px;"></span>
+                    <?php echo $is_it ? 'Aspetto &amp; Colori Popup' : 'Popup Design &amp; Colors'; ?>
                 </a>
                 <a href="#wpinact-tab-closedtab" class="nav-tab" data-tab="wpinact-tab-closedtab">
                     <span class="dashicons dashicons-lock" style="vertical-align:text-top;margin-right:3px;"></span>
@@ -221,12 +349,16 @@ class AdminSettings {
                     <span class="dashicons dashicons-groups" style="vertical-align:text-top;margin-right:3px;"></span>
                     <?php echo $is_it ? 'Ruoli Utente' : 'User Roles'; ?>
                 </a>
+                <a href="#wpinact-tab-log" class="nav-tab" data-tab="wpinact-tab-log">
+                    <span class="dashicons dashicons-list-view" style="vertical-align:text-top;margin-right:3px;"></span>
+                    <?php echo $is_it ? 'Log Attività' : 'Activity Log'; ?>
+                </a>
             </h2>
 
             <form method="post" action="options.php" style="margin-top:20px;">
                 <?php settings_fields( 'wpinact_settings_group' ); ?>
 
-                <!-- PANNELLO 1: GENERALE -->
+                <!-- PANNELLO 1: GENERALE & LOGOUT -->
                 <div id="wpinact-tab-general" class="wpinact-tab-panel">
                     <table class="form-table" role="presentation">
                         <tr>
@@ -257,13 +389,13 @@ class AdminSettings {
                                     <?php
                                     if ( (int) $settings['warning_minutes'] === 0 ) {
                                         echo $is_it
-                                            ? '<span style="color:#2271b1;font-weight:600;">Avviso popup disattivato (0):</span> L&apos;utente verra disconnesso direttamente al raggiungimento del tempo di logout senza mostrare alcun popup di avviso.'
+                                            ? '<span style="color:#2271b1;font-weight:600;">Avviso popup disattivato (0):</span> L&apos;utente verrà disconnesso direttamente al raggiungimento del tempo di logout senza mostrare alcun popup di avviso.'
                                             : '<span style="color:#2271b1;font-weight:600;">Warning popup disabled (0):</span> User will be logged out directly upon timeout without any modal popup.';
                                     } else {
                                         $diff = max( 1, (int) $settings['timeout_minutes'] - (int) $settings['warning_minutes'] );
                                         if ( $is_it ) {
                                             printf(
-                                                'Con %d minuti di logout e avviso a %d minuti, il popup mostrera un conteggio di %d minuti rimanenti prima del logout. <em>(Imposta 0 per disattivare l&apos;avviso popup)</em>.',
+                                                'Con %d minuti di logout e avviso a %d minuti, il popup mostrerà un conteggio di %d minuti rimanenti prima del logout. <em>(Imposta 0 per disattivare l&apos;avviso popup)</em>.',
                                                 (int) $settings['timeout_minutes'],
                                                 (int) $settings['warning_minutes'],
                                                 (int) $diff
@@ -298,6 +430,53 @@ class AdminSettings {
                                         <input type="radio" name="wpinact_settings[enforce_area]" value="frontend_only" <?php checked( ( $settings['enforce_area'] ?? '' ) === 'frontend_only' ); ?> />
                                         <?php echo $is_it ? 'Solo Frontend' : 'Frontend Only'; ?>
                                     </label>
+                                </fieldset>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <th scope="row"><?php echo $is_it ? 'Comportamento al Logout' : 'Logout Redirect Behavior'; ?></th>
+                            <td>
+                                <fieldset>
+                                    <label for="disable_logout_redirect" style="display:block;margin-bottom:8px;">
+                                        <input type="checkbox" id="disable_logout_redirect" name="wpinact_settings[disable_logout_redirect]" value="1" <?php checked( ! empty( $settings['disable_logout_redirect'] ) ); ?> />
+                                        <strong><?php echo $is_it ? 'Non eseguire il redirect al logout — avvisa solo tramite popup' : 'Do not redirect on logout — notify via popup only'; ?></strong>
+                                    </label>
+
+                                    <div style="background:#fff8e5;border-left:4px solid #dba617;padding:10px 14px;margin:6px 0 14px;max-width:680px;">
+                                        <p style="margin:0;color:#1d2327;">
+                                            <strong><?php echo $is_it ? 'Attenzione:' : 'Warning:'; ?></strong>
+                                            <?php echo $is_it
+                                                ? 'Se questa opzione è attiva, la sessione viene comunque terminata sul server, ma le pagine riservate già aperte nel browser potrebbero restare visibili anche dopo la scadenza della sessione fino al ricaricamento (refresh) della pagina.'
+                                                : 'When this option is enabled, the server session is terminated, but restricted pages already open in the browser may remain visible even after session expiration until the page is refreshed.'; ?>
+                                        </p>
+                                    </div>
+
+                                    <div id="wpinact-redirect-options-box">
+                                        <p style="margin:0 0 8px;font-weight:600;">
+                                            <?php echo $is_it ? 'Destinazione quando il redirect è attivo (o cliccando "Accedi di nuovo"):' : 'Destination when redirect is active (or clicking "Log In Again"):'; ?>
+                                        </p>
+                                        <label style="display:block;margin-bottom:6px;">
+                                            <input type="radio" name="wpinact_settings[redirect_type]" value="login_notice" <?php checked( ( $settings['redirect_type'] ?? 'login_notice' ) === 'login_notice' ); ?> />
+                                            <?php echo $is_it ? 'Schermata di Login WordPress con avviso di sessione scaduta' : 'WordPress Login Screen with session expired notice'; ?>
+                                        </label>
+                                        <label style="display:block;margin-bottom:6px;">
+                                            <input type="radio" name="wpinact_settings[redirect_type]" value="front_page" <?php checked( ( $settings['redirect_type'] ?? '' ) === 'front_page' ); ?> />
+                                            <?php echo $is_it ? 'Home Page del sito' : 'Site Home Page'; ?>
+                                        </label>
+                                        <label style="display:block;margin-bottom:8px;">
+                                            <input type="radio" name="wpinact_settings[redirect_type]" value="custom_url" <?php checked( ( $settings['redirect_type'] ?? '' ) === 'custom_url' ); ?> />
+                                            <?php echo $is_it ? 'URL personalizzato:' : 'Custom URL:'; ?>
+                                            <input type="url" name="wpinact_settings[custom_redirect_url]" value="<?php echo esc_attr( $settings['custom_redirect_url'] ?? '' ); ?>" placeholder="https://" class="regular-text" style="margin-left:6px;" />
+                                        </label>
+
+                                        <label for="return_to_last_page" style="display:block;margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0;">
+                                            <input type="checkbox" id="return_to_last_page" name="wpinact_settings[return_to_last_page]" value="1" <?php checked( ! empty( $settings['return_to_last_page'] ) ); ?> />
+                                            <?php echo $is_it
+                                                ? 'Riporta l’utente alla pagina esatta in cui si trovava quando rieffettua il login dalla schermata di sessione scaduta'
+                                                : 'Return the user to the exact page they were viewing when they log back in from the session-expired login screen'; ?>
+                                        </label>
+                                    </div>
                                 </fieldset>
                             </td>
                         </tr>
@@ -357,6 +536,18 @@ class AdminSettings {
                                         <span><?php echo $is_it ? 'volte (consigliato: 3)' : 'times (recommended: 3)'; ?></span>
                                     </div>
                                 </div>
+                                <div style="margin-top:12px;">
+                                    <label for="enable_audio_loop">
+                                        <input type="checkbox" id="enable_audio_loop" name="wpinact_settings[enable_audio_loop]" value="1" <?php checked( ! empty( $settings['enable_audio_loop'] ) ); ?> />
+                                        <strong><?php echo $is_it ? 'Ripeti in ciclo (loop) con pause silenziose finché la notifica è attiva' : 'Loop sound with silent pauses while the alert is active'; ?></strong>
+                                    </label>
+                                    <p class="description" style="margin:4px 0 0 24px;">
+                                        <?php echo $is_it
+                                            ? 'Esempio con 3 ripetizioni: riproduce il suono 3 volte, rimane muto per 3 intervalli, poi ripete 3 volte e così via fino al clic o al logout.'
+                                            : 'Example with 3 repetitions: plays 3 chimes, stays silent for 3 intervals, then plays 3 chimes again continuously until dismissed.'; ?>
+                                    </p>
+                                </div>
+
                                 <p class="description" style="margin-top:8px;">
                                     <?php echo $is_it
                                         ? 'Tutti i suoni sono generati localmente dal browser (nessun file esterno). Le ripetizioni si interrompono subito se clicchi "Rimani connesso".'
@@ -368,18 +559,156 @@ class AdminSettings {
                         <tr>
                             <th scope="row"><?php echo $is_it ? 'Avviso Barra del Titolo' : 'Title Bar & Tab Alert'; ?></th>
                             <td>
-                                <label for="enable_title_alert">
+                                <label for="enable_title_alert" style="display:block;margin-bottom:8px;">
                                     <input type="checkbox" id="enable_title_alert" name="wpinact_settings[enable_title_alert]" value="1" <?php checked( ! empty( $settings['enable_title_alert'] ) ); ?> />
                                     <?php echo $is_it
-                                        ? 'Fai lampeggiare il titolo della scheda con il conteggio e mostra un’icona di attenzione nella favicon durante l’avviso'
-                                        : 'Flash the browser tab title with the countdown and show an attention icon in the favicon during the warning'; ?>
+                                        ? 'Fai lampeggiare il titolo della scheda con il conteggio durante l’avviso (supporta anche iframe sullo stesso dominio come WordPress Playground)'
+                                        : 'Flash the browser tab title with the countdown during the warning (also supports same-origin iframes such as WordPress Playground)'; ?>
+                                </label>
+                                <label for="enable_desktop_notification" style="display:block;">
+                                    <input type="checkbox" id="enable_desktop_notification" name="wpinact_settings[enable_desktop_notification]" value="1" <?php checked( ! empty( $settings['enable_desktop_notification'] ) ); ?> />
+                                    <?php echo $is_it
+                                        ? 'Invia anche una notifica desktop del browser (utile in schede in background o ambienti in iframe cross-origin)'
+                                        : 'Also send a browser desktop notification (useful for background tabs or cross-origin iframe environments)'; ?>
                                 </label>
                             </td>
                         </tr>
                     </table>
                 </div>
 
-                <!-- PANNELLO 2: SCHEDA CHIUSA -->
+                <!-- PANNELLO 2: ASPETTO & COLORI POPUP -->
+                <div id="wpinact-tab-appearance" class="wpinact-tab-panel" style="display:none;">
+                    <div style="display:grid;grid-template-columns:minmax(320px,1.1fr) minmax(320px,1fr);gap:24px;align-items:start;">
+                        <div>
+                            <h3 style="margin-top:0;"><?php echo $is_it ? 'Design del Popup &amp; Banner (8 Modelli)' : 'Popup &amp; Banner Design (8 Layouts)'; ?></h3>
+                            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:22px;">
+                                <?php foreach ( $popup_designs as $design_key => $design_info ) : ?>
+                                    <label style="display:block;background:#fff;border:1px solid #c3c4c7;border-radius:8px;padding:12px;cursor:pointer;">
+                                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+                                            <input type="radio" class="wpinact-preview-trigger" name="wpinact_settings[popup_design]" value="<?php echo esc_attr( $design_key ); ?>" <?php checked( ( $settings['popup_design'] ?? 'classic_card' ) === $design_key ); ?> />
+                                            <strong><?php echo esc_html( $design_info['label'] ); ?></strong>
+                                        </div>
+                                        <span style="display:block;font-size:12px;color:#50575e;padding-left:24px;">
+                                            <?php echo esc_html( $design_info['desc'] ); ?>
+                                        </span>
+                                    </label>
+                                <?php endforeach; ?>
+                            </div>
+
+                            <h3><?php echo $is_it ? 'Modalità Colore' : 'Color Mode'; ?></h3>
+                            <fieldset style="display:flex;flex-wrap:wrap;gap:16px;margin-bottom:22px;background:#fff;padding:12px 16px;border:1px solid #c3c4c7;border-radius:8px;">
+                                <label>
+                                    <input type="radio" class="wpinact-preview-trigger" name="wpinact_settings[popup_color_mode]" value="auto" <?php checked( ( $settings['popup_color_mode'] ?? 'auto' ) === 'auto' ); ?> />
+                                    <strong><?php echo $is_it ? 'Automatico (Sistema / OS — Predefinito)' : 'Auto (System / OS — Default)'; ?></strong>
+                                </label>
+                                <label>
+                                    <input type="radio" class="wpinact-preview-trigger" name="wpinact_settings[popup_color_mode]" value="light" <?php checked( ( $settings['popup_color_mode'] ?? '' ) === 'light' ); ?> />
+                                    <strong><?php echo $is_it ? 'Template White (Chiaro)' : 'White Template (Light)'; ?></strong>
+                                </label>
+                                <label>
+                                    <input type="radio" class="wpinact-preview-trigger" name="wpinact_settings[popup_color_mode]" value="dark" <?php checked( ( $settings['popup_color_mode'] ?? '' ) === 'dark' ); ?> />
+                                    <strong><?php echo $is_it ? 'Dark Mode (Scuro)' : 'Dark Mode'; ?></strong>
+                                </label>
+                            </fieldset>
+
+                            <h3><?php echo $is_it ? 'Colori Template White (Light Mode)' : 'White Template Colors (Light Mode)'; ?></h3>
+                            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;margin-bottom:22px;">
+                                <?php foreach ( $light_themes as $theme_key => $theme_info ) : ?>
+                                    <label style="display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #c3c4c7;border-radius:8px;padding:10px 12px;cursor:pointer;">
+                                        <input type="radio" class="wpinact-preview-trigger" name="wpinact_settings[popup_light_theme]" value="<?php echo esc_attr( $theme_key ); ?>" <?php checked( ( $settings['popup_light_theme'] ?? 'classic_blue' ) === $theme_key ); ?> />
+                                        <span style="display:inline-flex;width:22px;height:22px;border-radius:50%;overflow:hidden;border:1px solid #cbd5e1;flex-shrink:0;">
+                                            <span style="width:50%;height:100%;background:<?php echo esc_attr( $theme_info['bg'] ); ?>;"></span>
+                                            <span style="width:50%;height:100%;background:<?php echo esc_attr( $theme_info['accent'] ); ?>;"></span>
+                                        </span>
+                                        <span><?php echo esc_html( $theme_info['label'] ); ?></span>
+                                    </label>
+                                <?php endforeach; ?>
+                            </div>
+
+                            <h3><?php echo $is_it ? 'Sfondo &amp; Colori Dark Mode (es. Blu Scuro / Arancione Scuro)' : 'Dark Mode Background &amp; Accent Colors'; ?></h3>
+                            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;">
+                                <?php foreach ( $dark_themes as $theme_key => $theme_info ) : ?>
+                                    <label style="display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #c3c4c7;border-radius:8px;padding:10px 12px;cursor:pointer;">
+                                        <input type="radio" class="wpinact-preview-trigger" name="wpinact_settings[popup_dark_theme]" value="<?php echo esc_attr( $theme_key ); ?>" <?php checked( ( $settings['popup_dark_theme'] ?? 'dark_blue' ) === $theme_key ); ?> />
+                                        <span style="display:inline-flex;width:22px;height:22px;border-radius:50%;overflow:hidden;border:1px solid #94a3b8;flex-shrink:0;">
+                                            <span style="width:50%;height:100%;background:<?php echo esc_attr( $theme_info['bg'] ); ?>;"></span>
+                                            <span style="width:50%;height:100%;background:<?php echo esc_attr( $theme_info['accent'] ); ?>;"></span>
+                                        </span>
+                                        <span><?php echo esc_html( $theme_info['label'] ); ?></span>
+                                    </label>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+
+                        <!-- ANTEPRIMA LIVE -->
+                        <div style="position:sticky;top:40px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px;flex-wrap:wrap;">
+                                <h3 style="margin:0;"><?php echo $is_it ? 'Anteprima Live Popup' : 'Live Popup Preview'; ?></h3>
+                                <div style="display:flex;gap:6px;">
+                                    <button type="button" id="wpinact-preview-state-warning" class="button button-primary button-small">
+                                        <?php echo $is_it ? 'Avviso Countdown' : 'Countdown Warning'; ?>
+                                    </button>
+                                    <button type="button" id="wpinact-preview-state-loggedout" class="button button-secondary button-small">
+                                        <?php echo $is_it ? 'Sessione Scaduta' : 'Session Expired'; ?>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="wpinact-preview-stage">
+                                <div class="wpinact-preview-bg-sample" aria-hidden="true">
+                                    <div class="wpinact-preview-bg-bar" style="width:45%;"></div>
+                                    <div class="wpinact-preview-bg-bar" style="width:75%;"></div>
+                                    <div class="wpinact-preview-bg-card"></div>
+                                    <div class="wpinact-preview-bg-card"></div>
+                                    <div class="wpinact-preview-bg-bar" style="width:60%;"></div>
+                                </div>
+                                <div id="wpinact-live-preview-overlay" class="wpinact-overlay wpinact-is-preview wpinact-visible wpinact-state-warning wpinact-design-classic_card wpinact-mode-light wpinact-theme-classic_blue">
+                                    <div class="wpinact-modal-box">
+                                        <div class="wpinact-modal-header">
+                                            <div id="wpinact-preview-icon" class="wpinact-modal-icon">
+                                                <svg viewBox="0 0 24 24" width="26" height="26" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                                                    <circle cx="12" cy="12" r="10"></circle>
+                                                    <polyline points="12 6 12 12 16 14"></polyline>
+                                                </svg>
+                                            </div>
+                                            <div class="wpinact-header-text">
+                                                <h2 id="wpinact-preview-title" class="wpinact-title"><?php echo esc_html( $active_strings['modal_title'] ?? '' ); ?></h2>
+                                            </div>
+                                        </div>
+                                        <div class="wpinact-modal-body">
+                                            <p id="wpinact-preview-message" class="wpinact-message"><?php echo esc_html( $active_strings['modal_message'] ?? '' ); ?></p>
+                                            <div class="wpinact-countdown-container">
+                                                <span id="wpinact-preview-countdown-label" class="wpinact-countdown-label"><?php echo esc_html( $active_strings['countdown_label'] ?? '' ); ?></span>
+                                                <div class="wpinact-ring-wrapper" aria-hidden="true">
+                                                    <svg class="wpinact-ring-svg" viewBox="0 0 120 120">
+                                                        <circle class="wpinact-ring-bg" cx="60" cy="60" r="52"></circle>
+                                                        <circle class="wpinact-ring-fg" cx="60" cy="60" r="52" style="stroke-dashoffset:114;"></circle>
+                                                    </svg>
+                                                    <div class="wpinact-ring-timer">04:32</div>
+                                                </div>
+                                                <div class="wpinact-digital-blocks" aria-hidden="true">
+                                                    <span class="wpinact-digit-cell">04</span>
+                                                    <span class="wpinact-digit-sep">:</span>
+                                                    <span class="wpinact-digit-cell">32</span>
+                                                </div>
+                                                <div class="wpinact-timer-display">04:32</div>
+                                                <div class="wpinact-progress-track">
+                                                    <div class="wpinact-progress-fill" style="width:65%;"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="wpinact-modal-footer">
+                                            <button type="button" id="wpinact-preview-btn-secondary" class="wpinact-btn wpinact-btn-secondary"><?php echo esc_html( $active_strings['btn_logout_now'] ?? '' ); ?></button>
+                                            <button type="button" id="wpinact-preview-btn-primary" class="wpinact-btn wpinact-btn-primary"><?php echo esc_html( $active_strings['btn_stay_login'] ?? '' ); ?></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANNELLO 3: SCHEDA CHIUSA -->
                 <div id="wpinact-tab-closedtab" class="wpinact-tab-panel" style="display:none;">
                     <div style="background:#fff;border-left:4px solid #00a32a;padding:15px;margin-bottom:20px;box-shadow:0 1px 1px rgba(0,0,0,.04);">
                         <h3 style="margin-top:0;"><?php echo $is_it ? 'Protezione Server-Side a Scheda Chiusa' : 'Closed Tab Server-Side Protection'; ?></h3>
@@ -403,7 +732,7 @@ class AdminSettings {
                     </table>
                 </div>
 
-                <!-- PANNELLO 3: MESSAGGI ITALIANO -->
+                <!-- PANNELLO 4: MESSAGGI ITALIANO -->
                 <div id="wpinact-tab-messages-it" class="wpinact-tab-panel" style="display:none;">
                     <h3>Messaggi Popup (Italiano)</h3>
                     <p class="description">Testi visualizzati quando la lingua attiva di WordPress è l'Italiano.</p>
@@ -430,21 +759,33 @@ class AdminSettings {
                             <td><input type="text" name="wpinact_settings[strings_it][btn_logout_now]" value="<?php echo esc_attr( $it['btn_logout_now'] ?? '' ); ?>" class="regular-text" /></td>
                         </tr>
                         <tr>
-                            <th scope="row"><label>Avviso Disconnessione (Login)</label></th>
+                            <th scope="row"><label>Avviso Disconnessione (Login / Popup)</label></th>
                             <td><input type="text" name="wpinact_settings[strings_it][loggedout_notice]" value="<?php echo esc_attr( $it['loggedout_notice'] ?? '' ); ?>" class="large-text" /></td>
                         </tr>
                         <tr>
-                            <th scope="row"><label>Avviso Scheda Chiusa (Login)</label></th>
+                            <th scope="row"><label>Avviso Scheda Chiusa (Login / Popup)</label></th>
                             <td><input type="text" name="wpinact_settings[strings_it][closed_tab_notice]" value="<?php echo esc_attr( $it['closed_tab_notice'] ?? '' ); ?>" class="large-text" /></td>
                         </tr>
                         <tr>
                             <th scope="row"><label>Testo Lampeggiante Barra Titolo</label></th>
                             <td><input type="text" name="wpinact_settings[strings_it][tab_alert_title]" value="<?php echo esc_attr( $it['tab_alert_title'] ?? '' ); ?>" class="regular-text" /></td>
                         </tr>
+                        <tr>
+                            <th scope="row"><label>Titolo Popup Sessione Scaduta (No-Redirect)</label></th>
+                            <td><input type="text" name="wpinact_settings[strings_it][loggedout_popup_title]" value="<?php echo esc_attr( $it['loggedout_popup_title'] ?? '' ); ?>" class="regular-text" /></td>
+                        </tr>
+                        <tr>
+                            <th scope="row"><label>Pulsante "Accedi di nuovo" (No-Redirect)</label></th>
+                            <td><input type="text" name="wpinact_settings[strings_it][btn_login_again]" value="<?php echo esc_attr( $it['btn_login_again'] ?? '' ); ?>" class="regular-text" /></td>
+                        </tr>
+                        <tr>
+                            <th scope="row"><label>Pulsante "Chiudi" (No-Redirect)</label></th>
+                            <td><input type="text" name="wpinact_settings[strings_it][btn_close_popup]" value="<?php echo esc_attr( $it['btn_close_popup'] ?? '' ); ?>" class="regular-text" /></td>
+                        </tr>
                     </table>
                 </div>
 
-                <!-- PANNELLO 4: MESSAGGI INGLESE -->
+                <!-- PANNELLO 5: MESSAGGI INGLESE -->
                 <div id="wpinact-tab-messages-en" class="wpinact-tab-panel" style="display:none;">
                     <h3>Custom Popup Messages (English)</h3>
                     <p class="description">Messages displayed when the active WordPress language is English.</p>
@@ -471,21 +812,33 @@ class AdminSettings {
                             <td><input type="text" name="wpinact_settings[strings_en][btn_logout_now]" value="<?php echo esc_attr( $en['btn_logout_now'] ?? '' ); ?>" class="regular-text" /></td>
                         </tr>
                         <tr>
-                            <th scope="row"><label>Inactivity Logout Notice (Login)</label></th>
+                            <th scope="row"><label>Inactivity Logout Notice (Login / Popup)</label></th>
                             <td><input type="text" name="wpinact_settings[strings_en][loggedout_notice]" value="<?php echo esc_attr( $en['loggedout_notice'] ?? '' ); ?>" class="large-text" /></td>
                         </tr>
                         <tr>
-                            <th scope="row"><label>Closed Tab Notice (Login)</label></th>
+                            <th scope="row"><label>Closed Tab Notice (Login / Popup)</label></th>
                             <td><input type="text" name="wpinact_settings[strings_en][closed_tab_notice]" value="<?php echo esc_attr( $en['closed_tab_notice'] ?? '' ); ?>" class="large-text" /></td>
                         </tr>
                         <tr>
                             <th scope="row"><label>Flashing Tab Title Text</label></th>
                             <td><input type="text" name="wpinact_settings[strings_en][tab_alert_title]" value="<?php echo esc_attr( $en['tab_alert_title'] ?? '' ); ?>" class="regular-text" /></td>
                         </tr>
+                        <tr>
+                            <th scope="row"><label>Expired Popup Title (No-Redirect)</label></th>
+                            <td><input type="text" name="wpinact_settings[strings_en][loggedout_popup_title]" value="<?php echo esc_attr( $en['loggedout_popup_title'] ?? '' ); ?>" class="regular-text" /></td>
+                        </tr>
+                        <tr>
+                            <th scope="row"><label>"Log In Again" Button (No-Redirect)</label></th>
+                            <td><input type="text" name="wpinact_settings[strings_en][btn_login_again]" value="<?php echo esc_attr( $en['btn_login_again'] ?? '' ); ?>" class="regular-text" /></td>
+                        </tr>
+                        <tr>
+                            <th scope="row"><label>"Close" Button (No-Redirect)</label></th>
+                            <td><input type="text" name="wpinact_settings[strings_en][btn_close_popup]" value="<?php echo esc_attr( $en['btn_close_popup'] ?? '' ); ?>" class="regular-text" /></td>
+                        </tr>
                     </table>
                 </div>
 
-                <!-- PANNELLO 5: RUOLI UTENTE -->
+                <!-- PANNELLO 6: RUOLI UTENTE -->
                 <div id="wpinact-tab-roles" class="wpinact-tab-panel" style="display:none;">
                     <h3><?php echo $is_it ? 'Ruoli Utente da Monitorare' : 'Target User Roles'; ?></h3>
                     <p class="description">
@@ -510,6 +863,172 @@ class AdminSettings {
                     </fieldset>
                 </div>
 
+                <!-- PANNELLO 7: LOG ATTIVITÀ -->
+                <div id="wpinact-tab-log" class="wpinact-tab-panel" style="display:none;">
+                    <?php
+                    $activity_logs = class_exists( __NAMESPACE__ . '\ActivityLogger' ) ? ActivityLogger::get_logs() : [];
+                    $log_max_val   = max( 10, min( 500, (int) ( $settings['log_max_entries'] ?? 200 ) ) );
+                    $event_labels  = [
+                        'logout_auto'       => [
+                            'label' => $is_it ? 'Logout Automatico' : 'Auto Logout',
+                            'bg'    => '#fde8e8',
+                            'color' => '#9b1c1c',
+                        ],
+                        'logout_closed_tab' => [
+                            'label' => $is_it ? 'Logout Scheda Chiusa' : 'Closed Tab Logout',
+                            'bg'    => '#ffedd5',
+                            'color' => '#9a3412',
+                        ],
+                        'logout_manual'     => [
+                            'label' => $is_it ? 'Logout Manuale Popup' : 'Manual Popup Logout',
+                            'bg'    => '#e0e7ff',
+                            'color' => '#3730a3',
+                        ],
+                        'session_postponed' => [
+                            'label' => $is_it ? 'Sessione Rinviata' : 'Session Postponed',
+                            'bg'    => '#dcfce7',
+                            'color' => '#166534',
+                        ],
+                    ];
+                    ?>
+                    <h3><?php echo $is_it ? 'Storico Logout Automatici e Sessioni Rinviate' : 'Automatic Logout &amp; Postponed Session Log'; ?></h3>
+                    <p class="description">
+                        <?php echo $is_it
+                            ? 'Registra gli ultimi eventi di disconnessione (automatica, da scheda chiusa o manuale da popup) e i rinvii ("Rimani connesso") con l\'utente coinvolto. Accessibile solo agli amministratori con permesso manage_options.'
+                            : 'Records recent logout events (automatic, closed-tab, or manual popup) and postponed sessions ("Stay Logged In") along with the involved user. Accessible only to administrators with manage_options capability.'; ?>
+                    </p>
+
+                    <table class="form-table" role="presentation" style="margin-bottom:16px;">
+                        <tr>
+                            <th scope="row"><?php echo $is_it ? 'Registrazione Log' : 'Activity Logging'; ?></th>
+                            <td>
+                                <label for="enable_activity_log">
+                                    <input type="checkbox" id="enable_activity_log" name="wpinact_settings[enable_activity_log]" value="1" <?php checked( ! empty( $settings['enable_activity_log'] ) ); ?> />
+                                    <strong><?php echo $is_it ? 'Abilita lo storico di logout e sessioni rinviate' : 'Enable logout and postponed session history log'; ?></strong>
+                                </label>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">
+                                <label for="log_max_entries"><?php echo $is_it ? 'Numero massimo righe log' : 'Maximum log rows'; ?></label>
+                            </th>
+                            <td>
+                                <input type="number" id="log_max_entries" name="wpinact_settings[log_max_entries]" value="<?php echo esc_attr( (string) $log_max_val ); ?>" min="10" max="500" step="10" class="small-text" />
+                                <span><?php echo $is_it ? 'righe (es. 100, 200 o 300 — massimo 500)' : 'rows (e.g. 100, 200, or 300 — max 500)'; ?></span>
+                            </td>
+                        </tr>
+                    </table>
+
+                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:14px 0;padding:12px 14px;background:#fff;border:1px solid #c3c4c7;border-radius:6px;">
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
+                            <strong>
+                                <?php
+                                printf(
+                                    esc_html( $is_it ? 'Eventi memorizzati: %d / %d' : 'Stored events: %d / %d' ),
+                                    count( $activity_logs ),
+                                    (int) $log_max_val
+                                );
+                                ?>
+                            </strong>
+                            <label for="wpinact-log-filter" style="display:inline-flex;align-items:center;gap:6px;">
+                                <span><?php echo esc_html( $is_it ? 'Filtra:' : 'Filter:' ); ?></span>
+                                <select id="wpinact-log-filter">
+                                    <option value="all"><?php echo esc_html( $is_it ? 'Tutti gli eventi' : 'All events' ); ?></option>
+                                    <option value="logouts"><?php echo esc_html( $is_it ? 'Solo Logout (Auto, Scheda Chiusa, Manuale)' : 'Logouts Only (Auto, Closed Tab, Manual)' ); ?></option>
+                                    <option value="logout_auto"><?php echo esc_html( $is_it ? 'Logout Automatico' : 'Auto Logout' ); ?></option>
+                                    <option value="logout_closed_tab"><?php echo esc_html( $is_it ? 'Logout Scheda Chiusa' : 'Closed Tab Logout' ); ?></option>
+                                    <option value="logout_manual"><?php echo esc_html( $is_it ? 'Logout Manuale Popup' : 'Manual Popup Logout' ); ?></option>
+                                    <option value="session_postponed"><?php echo esc_html( $is_it ? 'Sessioni Rinviate ("Rimani connesso")' : 'Postponed Sessions ("Stay Logged In")' ); ?></option>
+                                </select>
+                            </label>
+                        </div>
+
+                        <?php if ( ! empty( $activity_logs ) ) : ?>
+                            <div id="wpinact-clear-log-controls" style="display:flex;align-items:center;gap:8px;">
+                                <button type="button" id="wpinact-clear-log-arm" class="button button-secondary">
+                                    <?php echo esc_html( $is_it ? 'Svuota Log' : 'Clear Log' ); ?>
+                                </button>
+                                <button type="submit" id="wpinact-clear-log-confirm" form="wpinact-clear-logs-form" class="button button-primary" style="display:none;background:#d63638;border-color:#b32d2e;">
+                                    <?php echo esc_html( $is_it ? 'Conferma Svuota Log' : 'Confirm Clear Log' ); ?>
+                                </button>
+                                <button type="button" id="wpinact-clear-log-cancel" class="button button-secondary" style="display:none;">
+                                    <?php echo esc_html( $is_it ? 'Annulla' : 'Cancel' ); ?>
+                                </button>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+
+                    <?php if ( empty( $activity_logs ) ) : ?>
+                        <div style="background:#fff;border:1px solid #c3c4c7;border-radius:6px;padding:24px;text-align:center;color:#50575e;">
+                            <?php echo esc_html( $is_it ? 'Nessun evento registrato finora nello storico.' : 'No activity events recorded yet.' ); ?>
+                        </div>
+                    <?php else : ?>
+                        <div style="overflow-x:auto;background:#fff;border:1px solid #c3c4c7;border-radius:6px;">
+                            <table id="wpinact-log-table" class="widefat striped" style="border:0;">
+                                <thead>
+                                    <tr>
+                                        <th><?php echo esc_html( $is_it ? 'Data e Ora' : 'Date &amp; Time' ); ?></th>
+                                        <th><?php echo esc_html( $is_it ? 'Evento' : 'Event' ); ?></th>
+                                        <th><?php echo esc_html( $is_it ? 'Utente' : 'User' ); ?></th>
+                                        <th><?php echo esc_html( $is_it ? 'Ruolo' : 'Role' ); ?></th>
+                                        <th><?php echo esc_html( $is_it ? 'Pagina' : 'Page' ); ?></th>
+                                        <th>IP</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php
+                                    $date_format = (string) get_option( 'date_format', 'Y-m-d' );
+                                    $time_format = (string) get_option( 'time_format', 'H:i:s' );
+                                    foreach ( $activity_logs as $entry ) :
+                                        if ( ! is_array( $entry ) ) {
+                                            continue;
+                                        }
+                                        $evt_key  = sanitize_key( (string) ( $entry['event'] ?? '' ) );
+                                        $evt_meta = $event_labels[ $evt_key ] ?? [
+                                            'label' => $evt_key,
+                                            'bg'    => '#f1f5f9',
+                                            'color' => '#334155',
+                                        ];
+                                        $ts       = isset( $entry['time'] ) ? (int) $entry['time'] : 0;
+                                        $dt_str   = $ts > 0 ? wp_date( $date_format . ' ' . $time_format, $ts ) : '—';
+                                        $u_login  = (string) ( $entry['user_login'] ?? '' );
+                                        $u_id     = isset( $entry['user_id'] ) ? (int) $entry['user_id'] : 0;
+                                        $u_roles  = (string) ( $entry['roles'] ?? '' );
+                                        $page_url = (string) ( $entry['page_url'] ?? '' );
+                                        $ip_addr  = (string) ( $entry['ip'] ?? '' );
+                                        ?>
+                                        <tr data-event="<?php echo esc_attr( $evt_key ); ?>">
+                                            <td style="white-space:nowrap;"><?php echo esc_html( $dt_str ); ?></td>
+                                            <td>
+                                                <span style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600;background:<?php echo esc_attr( $evt_meta['bg'] ); ?>;color:<?php echo esc_attr( $evt_meta['color'] ); ?>;">
+                                                    <?php echo esc_html( $evt_meta['label'] ); ?>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <strong><?php echo esc_html( $u_login ?: '—' ); ?></strong>
+                                                <?php if ( $u_id > 0 ) : ?>
+                                                    <span style="color:#646970;font-size:12px;">(#<?php echo esc_html( (string) $u_id ); ?>)</span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><?php echo esc_html( $u_roles ?: '—' ); ?></td>
+                                            <td style="max-width:300px;word-break:break-all;">
+                                                <?php if ( '' !== $page_url ) : ?>
+                                                    <a href="<?php echo esc_url( $page_url ); ?>" target="_blank" rel="noopener noreferrer">
+                                                        <?php echo esc_html( $page_url ); ?>
+                                                    </a>
+                                                <?php else : ?>
+                                                    —
+                                                <?php endif; ?>
+                                            </td>
+                                            <td style="white-space:nowrap;font-family:monospace;font-size:12px;"><?php echo esc_html( $ip_addr ?: '—' ); ?></td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
                 <div style="margin-top:25px;padding-top:15px;border-top:1px solid #dcdcde;">
                     <?php
                     $btn_label = $is_it ? 'Salva Modifiche' : 'Save Changes';
@@ -517,9 +1036,14 @@ class AdminSettings {
                     ?>
                 </div>
             </form>
+
+            <form id="wpinact-clear-logs-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:none;">
+                <input type="hidden" name="action" value="wpinact_clear_logs" />
+                <?php wp_nonce_field( 'wpinact_clear_logs_action', 'wpinact_clear_logs_nonce' ); ?>
+            </form>
         </div>
 
-        <!-- SCRIPT JAVASCRIPT PER LO SWITCH DEI TAB -->
+        <!-- SCRIPT JAVASCRIPT PER TAB, VALIDAZIONI, ANTEPRIMA POPUP E TEST SUONO -->
         <script>
         (function() {
             function initTabs() {
@@ -591,13 +1115,9 @@ class AdminSettings {
                         t = 1;
                     }
 
-                    // Calcolo dinamico del limite massimo consentito per l'avviso sulla base degli input attuali nella UI
-                    // Se t = 1, l'avviso non può avere anticipo: consentito solo 0 (disattivato)
-                    // Se t >= 2, l'avviso massimo consentito è t - 1 (per garantire almeno 1 minuto di conteggio popup)
                     var maxWarning = Math.max(0, t - 1);
                     warningInput.max = maxWarning;
 
-                    // Validazione per il campo timeout_minutes
                     if (tVal !== '' && parseInt(tVal, 10) < 1) {
                         timeoutInput.setCustomValidity(msgTimeoutMin);
                     } else {
@@ -607,26 +1127,22 @@ class AdminSettings {
                     var wVal = warningInput.value.trim();
                     var w = parseInt(wVal, 10);
 
-                    // Validazione per il campo warning_minutes basata sugli input correnti della UI
                     if (wVal === '' || isNaN(w)) {
                         warningInput.setCustomValidity('');
                     } else if (w < 0) {
                         warningInput.setCustomValidity(isIt ? "Il valore non può essere negativo." : "Value cannot be negative.");
                     } else if (w === 0) {
-                        // 0 significa avviso popup disattivato: sempre consentito
                         warningInput.setCustomValidity('');
                     } else if (w > maxWarning) {
-                        // Se w >= t (es. avviso 15 con logout 2, o avviso 1 con logout 1)
                         warningInput.setCustomValidity(msgWarning);
                     } else {
                         warningInput.setCustomValidity('');
                     }
 
-                    // Aggiornamento dinamico in tempo reale della spiegazione contestuale
                     if (warningDesc && !isNaN(w) && w >= 0) {
                         if (w === 0) {
                             warningDesc.innerHTML = isIt
-                                ? '<span style="color:#2271b1;font-weight:600;">Avviso popup disattivato (0):</span> L&apos;utente verra disconnesso direttamente dopo ' + t + ' minuti senza mostrare alcun popup di avviso.'
+                                ? '<span style="color:#2271b1;font-weight:600;">Avviso popup disattivato (0):</span> L&apos;utente verrà disconnesso direttamente dopo ' + t + ' minuti senza mostrare alcun popup di avviso.'
                                 : '<span style="color:#2271b1;font-weight:600;">Warning popup disabled (0):</span> User will be logged out directly after ' + t + ' minutes without any modal popup.';
                         } else if (t <= 1 && w > 0) {
                             warningDesc.innerHTML = isIt
@@ -639,7 +1155,7 @@ class AdminSettings {
                         } else {
                             var diff = Math.max(1, t - w);
                             warningDesc.innerHTML = isIt
-                                ? 'Con ' + t + ' minuti di logout e avviso a ' + w + ' minuti, il popup mostrera un conteggio di ' + diff + ' minuti rimanenti prima del logout. <em>(Imposta 0 per disattivare l&apos;avviso popup)</em>.'
+                                ? 'Con ' + t + ' minuti di logout e avviso a ' + w + ' minuti, il popup mostrerà un conteggio di ' + diff + ' minuti rimanenti prima del logout. <em>(Imposta 0 per disattivare l&apos;avviso popup)</em>.'
                                 : 'With ' + t + ' m logout and warning at ' + w + ' m, popup will countdown ' + diff + ' minutes remaining. <em>(Set 0 to disable the warning popup)</em>.';
                         }
                     }
@@ -653,9 +1169,117 @@ class AdminSettings {
                 warningInput.addEventListener('change', validateLimits);
                 warningInput.addEventListener('keyup', validateLimits);
 
-                // Allinea immediatamente i limiti e il testo all'apertura della pagina
                 validateLimits();
             }
+
+            // Live Popup Preview Logic
+            var previewOverlay = document.getElementById('wpinact-live-preview-overlay');
+            var previewTriggers = document.querySelectorAll('.wpinact-preview-trigger');
+            var btnStateWarning = document.getElementById('wpinact-preview-state-warning');
+            var btnStateLoggedOut = document.getElementById('wpinact-preview-state-loggedout');
+            var previewState = 'warning';
+
+            var previewStrings = <?php echo wp_json_encode( [
+                'warningTitle'       => $active_strings['modal_title'] ?? '',
+                'warningMessage'     => $active_strings['modal_message'] ?? '',
+                'btnStayLogin'       => $active_strings['btn_stay_login'] ?? '',
+                'btnLogoutNow'       => $active_strings['btn_logout_now'] ?? '',
+                'loggedoutTitle'     => $active_strings['loggedout_popup_title'] ?? ( $is_it ? 'Sessione scaduta' : 'Session Expired' ),
+                'loggedoutMessage'   => $active_strings['loggedout_notice'] ?? '',
+                'btnLoginAgain'      => $active_strings['btn_login_again'] ?? ( $is_it ? 'Accedi di nuovo' : 'Log In Again' ),
+                'btnClosePopup'      => $active_strings['btn_close_popup'] ?? ( $is_it ? 'Chiudi' : 'Close' ),
+            ] ); ?>;
+
+            function getCheckedVal(name, fallback) {
+                var el = document.querySelector('input[name="wpinact_settings[' + name + ']"]:checked');
+                return el ? el.value : fallback;
+            }
+
+            function getPreviewIconSvg(design, isExpired) {
+                if (isExpired) {
+                    return '<svg viewBox="0 0 24 24" width="26" height="26" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>';
+                }
+                if (design === 'modern_banner') {
+                    return '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>';
+                }
+                if (design === 'minimal_clean') {
+                    return '<svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>';
+                }
+                if (design === 'radial_ring') {
+                    return '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="12 8 12 12 15 14"></polyline></svg>';
+                }
+                if (design === 'split_hero') {
+                    return '<svg viewBox="0 0 24 24" width="28" height="28" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14"></path><path d="M5 2h14"></path><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"></path><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"></path></svg>';
+                }
+                if (design === 'digital_blocks') {
+                    return '<svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+                }
+                if (design === 'floating_glass') {
+                    return '<svg viewBox="0 0 24 24" width="26" height="26" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg>';
+                }
+                return '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>';
+            }
+
+            function updateLivePreview() {
+                if (!previewOverlay) return;
+                var design = getCheckedVal('popup_design', 'classic_card');
+                var mode = getCheckedVal('popup_color_mode', 'auto');
+                if (mode === 'auto') {
+                    mode = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+                }
+                var theme = mode === 'dark'
+                    ? getCheckedVal('popup_dark_theme', 'dark_blue')
+                    : getCheckedVal('popup_light_theme', 'classic_blue');
+
+                var stateClass = previewState === 'loggedout' ? 'wpinact-state-loggedout' : 'wpinact-state-warning';
+                previewOverlay.className =
+                    'wpinact-overlay wpinact-is-preview wpinact-visible ' +
+                    stateClass + ' ' +
+                    'wpinact-design-' + design + ' ' +
+                    'wpinact-mode-' + mode + ' ' +
+                    'wpinact-theme-' + theme;
+
+                var titleEl = document.getElementById('wpinact-preview-title');
+                var msgEl = document.getElementById('wpinact-preview-message');
+                var secBtn = document.getElementById('wpinact-preview-btn-secondary');
+                var priBtn = document.getElementById('wpinact-preview-btn-primary');
+                var iconEl = document.getElementById('wpinact-preview-icon');
+
+                if (previewState === 'loggedout') {
+                    if (titleEl) titleEl.textContent = previewStrings.loggedoutTitle;
+                    if (msgEl) msgEl.textContent = previewStrings.loggedoutMessage;
+                    if (secBtn) secBtn.textContent = previewStrings.btnClosePopup;
+                    if (priBtn) priBtn.textContent = previewStrings.btnLoginAgain;
+                    if (iconEl) iconEl.innerHTML = getPreviewIconSvg(design, true);
+                } else {
+                    if (titleEl) titleEl.textContent = previewStrings.warningTitle;
+                    if (msgEl) msgEl.textContent = previewStrings.warningMessage;
+                    if (secBtn) secBtn.textContent = previewStrings.btnLogoutNow;
+                    if (priBtn) priBtn.textContent = previewStrings.btnStayLogin;
+                    if (iconEl) iconEl.innerHTML = getPreviewIconSvg(design, false);
+                }
+            }
+
+            previewTriggers.forEach(function(input) {
+                input.addEventListener('change', updateLivePreview);
+            });
+
+            if (btnStateWarning && btnStateLoggedOut) {
+                btnStateWarning.addEventListener('click', function() {
+                    previewState = 'warning';
+                    btnStateWarning.className = 'button button-primary button-small';
+                    btnStateLoggedOut.className = 'button button-secondary button-small';
+                    updateLivePreview();
+                });
+                btnStateLoggedOut.addEventListener('click', function() {
+                    previewState = 'loggedout';
+                    btnStateLoggedOut.className = 'button button-primary button-small';
+                    btnStateWarning.className = 'button button-secondary button-small';
+                    updateLivePreview();
+                });
+            }
+
+            updateLivePreview();
 
             var testSoundBtn = document.getElementById('wpinact-test-sound');
             var presetSelect = document.getElementById('audio_sound_preset');
@@ -709,6 +1333,37 @@ class AdminSettings {
                             playPreviewTone(previewAudioCtx, 783.99, 783.99, 0.28, 0.36, 'sine', 0.045);
                         }
                     } catch (e) {}
+                });
+            }
+
+            var logFilter = document.getElementById('wpinact-log-filter');
+            if (logFilter) {
+                logFilter.addEventListener('change', function() {
+                    var val = logFilter.value;
+                    var rows = document.querySelectorAll('#wpinact-log-table tbody tr');
+                    rows.forEach(function(row) {
+                        var evt = row.getAttribute('data-event') || '';
+                        var show = (val === 'all') ||
+                            (val === 'logouts' && (evt === 'logout_auto' || evt === 'logout_closed_tab' || evt === 'logout_manual')) ||
+                            (evt === val);
+                        row.style.display = show ? '' : 'none';
+                    });
+                });
+            }
+
+            var clearArmBtn = document.getElementById('wpinact-clear-log-arm');
+            var clearConfirmBtn = document.getElementById('wpinact-clear-log-confirm');
+            var clearCancelBtn = document.getElementById('wpinact-clear-log-cancel');
+            if (clearArmBtn && clearConfirmBtn && clearCancelBtn) {
+                clearArmBtn.addEventListener('click', function() {
+                    clearArmBtn.style.display = 'none';
+                    clearConfirmBtn.style.display = 'inline-block';
+                    clearCancelBtn.style.display = 'inline-block';
+                });
+                clearCancelBtn.addEventListener('click', function() {
+                    clearConfirmBtn.style.display = 'none';
+                    clearCancelBtn.style.display = 'none';
+                    clearArmBtn.style.display = 'inline-block';
                 });
             }
         })();

@@ -43,6 +43,13 @@ class AjaxHandler {
 
         update_user_meta( $user_id, '_wpinact_last_activity', time() );
 
+        $reason = isset( $_POST['reason'] ) ? sanitize_key( wp_unslash( (string) $_POST['reason'] ) ) : '';
+        if ( 'stay_logged_in' === $reason && class_exists( __NAMESPACE__ . '\ActivityLogger' ) ) {
+            $raw_return_url = isset( $_POST['return_url'] ) ? wp_unslash( (string) $_POST['return_url'] ) : '';
+            $return_url     = Core::sanitize_return_url( $raw_return_url );
+            ActivityLogger::log_event( 'session_postponed', wp_get_current_user(), $return_url );
+        }
+
         wp_send_json_success( [
             'status'    => 'session_refreshed',
             'timestamp' => time(),
@@ -68,19 +75,36 @@ class AjaxHandler {
     }
 
     public function handle_logout_ajax() {
-        $redirect = Core::get_logout_redirect_url( 'inactivity_logout' );
+        $raw_return_url = isset( $_POST['return_url'] ) ? wp_unslash( (string) $_POST['return_url'] ) : '';
+        $return_url     = Core::sanitize_return_url( $raw_return_url );
+        if ( '' === $return_url && function_exists( 'wp_get_referer' ) ) {
+            $return_url = Core::sanitize_return_url( (string) wp_get_referer() );
+        }
+
+        $settings    = Core::get_settings();
+        $no_redirect = ! empty( $settings['disable_logout_redirect'] );
+        $redirect    = Core::get_logout_redirect_url( 'inactivity_logout', $return_url );
 
         if ( ! is_user_logged_in() ) {
             wp_send_json_success( [
-                'logged_out' => true,
-                'redirect'   => $redirect,
+                'logged_out'  => true,
+                'no_redirect' => $no_redirect,
+                'redirect'    => $redirect,
             ] );
         }
 
         check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 
+        $user    = wp_get_current_user();
         $user_id = get_current_user_id();
+        $reason  = isset( $_POST['reason'] ) ? sanitize_key( wp_unslash( (string) $_POST['reason'] ) ) : 'auto_timeout';
+        $event   = ( 'manual_button' === $reason ) ? 'logout_manual' : 'logout_auto';
+
         if ( $user_id ) {
+            if ( class_exists( __NAMESPACE__ . '\ActivityLogger' ) ) {
+                ActivityLogger::log_event( $event, $user, $return_url );
+            }
+
             if ( function_exists( 'wp_logout' ) ) {
                 wp_logout();
             }
@@ -89,8 +113,9 @@ class AjaxHandler {
         }
 
         wp_send_json_success( [
-            'logged_out' => true,
-            'redirect'   => $redirect,
+            'logged_out'  => true,
+            'no_redirect' => $no_redirect,
+            'redirect'    => $redirect,
         ] );
     }
 }

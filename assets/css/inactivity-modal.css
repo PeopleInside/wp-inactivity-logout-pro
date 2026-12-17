@@ -1,20 +1,64 @@
 /**
- * WP Inactivity Logout Pro - Stili Modal
+ * WP Inactivity Logout Pro - Stili Modal & Banner (v1.1.4)
+ *
+ * 8 template distinti (incluso Banner Basso non bloccante), Light Mode (5 palette),
+ * Dark Mode (5 palette tra cui Blu Scuro e Arancione Scuro), animazioni visive
+ * di attenzione e supporto completo per l'anteprima live in wp-admin.
  */
 
 .wpinact-overlay {
+  /* Default Light Classic Blue Tokens */
+  --wpinact-backdrop: rgba(15, 23, 42, 0.72);
+  --wpinact-backdrop-blur: 6px;
+  --wpinact-bg: #ffffff;
+  --wpinact-surface: #f8fafc;
+  --wpinact-surface-border: #e2e8f0;
+  --wpinact-box-border: rgba(15, 23, 42, 0.08);
+  --wpinact-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  --wpinact-text: #0f172a;
+  --wpinact-muted: #475569;
+  --wpinact-label: #64748b;
+  --wpinact-primary: #2563eb;
+  --wpinact-primary-hover: #1d4ed8;
+  --wpinact-primary-text: #ffffff;
+  --wpinact-primary-shadow: rgba(37, 99, 235, 0.25);
+  --wpinact-secondary-bg: #f1f5f9;
+  --wpinact-secondary-hover: #e2e8f0;
+  --wpinact-secondary-text: #334155;
+  --wpinact-secondary-border: #cbd5e1;
+  --wpinact-icon-bg: #fef3c7;
+  --wpinact-icon-fg: #d97706;
+  --wpinact-timer: #dc2626;
+  --wpinact-progress-bg: #e2e8f0;
+  --wpinact-progress-fill: linear-gradient(90deg, #f59e0b 0%, #ef4444 100%);
+  --wpinact-header-tint: rgba(37, 99, 235, 0.07);
+  --wpinact-hero-grad: linear-gradient(155deg, #1d4ed8 0%, #2563eb 55%, #0284c7 100%);
+  --wpinact-ring-track: #e2e8f0;
+  --wpinact-ring-stroke: #2563eb;
+  --wpinact-digit-bg: #0f172a;
+  --wpinact-digit-fg: #f8fafc;
+
   position: fixed;
   inset: 0;
   z-index: 99999999;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(15, 23, 42, 0.75);
-  backdrop-filter: blur(6px);
+  padding: 16px;
+  background: var(--wpinact-backdrop);
+  backdrop-filter: blur(var(--wpinact-backdrop-blur));
+  -webkit-backdrop-filter: blur(var(--wpinact-backdrop-blur));
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.25s ease, visibility 0.25s ease;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+  box-sizing: border-box;
+}
+
+.wpinact-overlay *,
+.wpinact-overlay *::before,
+.wpinact-overlay *::after {
+  box-sizing: border-box;
 }
 
 .wpinact-overlay.wpinact-visible {
@@ -28,24 +72,294 @@
   pointer-events: none;
 }
 
+/* ==========================================================================
+   LIGHT MODE PALETTES (Template White)
+   ========================================================================== */
+
+.wpinact-overlay.wpinact-mode-light.wpinact-theme-classic_blue {
+  --wpinact-bg: #ffffff;
+  --wpinact-surface: #f8fafc;
+  --wpinact-surface-border: #e2e8f0;
+  --wpinact-primary: #2563eb;
+  --wpinact-primary-hover: #1d4ed8;
+  --wpinact-primary-shadow: rgba(37, 99, 235, 0.25);
+  --wpinact-icon-bg: #fef3c7;
+  --wpinact-icon-fg: #d97706;
+  --wpinact-timer: #dc2626;
+  --wpinact-progress-fill: linear-gradient(90deg, #f59e0b 0%, #ef4444 100%);
+  --wpinact-header-tint: rgba(37, 99, 235, 0.07);
+  --wpinact-hero-grad: linear-gradient(155deg, #1e40af 0%, #2563eb 55%, #0284c7 100%);
+  --wpinact-ring-stroke: #2563eb;
+  --wpinact-digit-bg: #0f172a;
+  --wpinact-digit-fg: #f8fafc;
+}
+
+.wpinact-overlay.wpinact-mode-light.wpinact-theme-emerald_mint {
+  --wpinact-bg: #ffffff;
+  --wpinact-surface: #f0fdf4;
+  --wpinact-surface-border: #bbf7d0;
+  --wpinact-primary: #059669;
+  --wpinact-primary-hover: #047857;
+  --wpinact-primary-shadow: rgba(5, 150, 105, 0.25);
+  --wpinact-icon-bg: #d1fae5;
+  --wpinact-icon-fg: #059669;
+  --wpinact-timer: #0f766e;
+  --wpinact-progress-bg: #d1fae5;
+  --wpinact-progress-fill: linear-gradient(90deg, #10b981 0%, #0d9488 100%);
+  --wpinact-header-tint: rgba(5, 150, 105, 0.08);
+  --wpinact-hero-grad: linear-gradient(155deg, #065f46 0%, #059669 55%, #0d9488 100%);
+  --wpinact-ring-track: #d1fae5;
+  --wpinact-ring-stroke: #059669;
+  --wpinact-digit-bg: #064e3b;
+  --wpinact-digit-fg: #ecfdf5;
+}
+
+.wpinact-overlay.wpinact-mode-light.wpinact-theme-amber_warm {
+  --wpinact-bg: #fffdf8;
+  --wpinact-surface: #fefce8;
+  --wpinact-surface-border: #fde68a;
+  --wpinact-primary: #d97706;
+  --wpinact-primary-hover: #b45309;
+  --wpinact-primary-shadow: rgba(217, 119, 6, 0.26);
+  --wpinact-icon-bg: #fef3c7;
+  --wpinact-icon-fg: #b45309;
+  --wpinact-timer: #c2410c;
+  --wpinact-progress-bg: #fde68a;
+  --wpinact-progress-fill: linear-gradient(90deg, #f59e0b 0%, #ea580c 100%);
+  --wpinact-header-tint: rgba(217, 119, 6, 0.09);
+  --wpinact-hero-grad: linear-gradient(155deg, #9a3412 0%, #d97706 55%, #f59e0b 100%);
+  --wpinact-ring-track: #fef3c7;
+  --wpinact-ring-stroke: #d97706;
+  --wpinact-digit-bg: #451a03;
+  --wpinact-digit-fg: #fef3c7;
+}
+
+.wpinact-overlay.wpinact-mode-light.wpinact-theme-indigo_pro {
+  --wpinact-bg: #ffffff;
+  --wpinact-surface: #eef2ff;
+  --wpinact-surface-border: #c7d2fe;
+  --wpinact-primary: #4f46e5;
+  --wpinact-primary-hover: #4338ca;
+  --wpinact-primary-shadow: rgba(79, 70, 229, 0.26);
+  --wpinact-icon-bg: #e0e7ff;
+  --wpinact-icon-fg: #4338ca;
+  --wpinact-timer: #dc2626;
+  --wpinact-progress-bg: #e0e7ff;
+  --wpinact-progress-fill: linear-gradient(90deg, #6366f1 0%, #ef4444 100%);
+  --wpinact-header-tint: rgba(79, 70, 229, 0.08);
+  --wpinact-hero-grad: linear-gradient(155deg, #312e81 0%, #4f46e5 55%, #7c3aed 100%);
+  --wpinact-ring-track: #e0e7ff;
+  --wpinact-ring-stroke: #4f46e5;
+  --wpinact-digit-bg: #1e1b4b;
+  --wpinact-digit-fg: #eef2ff;
+}
+
+.wpinact-overlay.wpinact-mode-light.wpinact-theme-crimson_alert {
+  --wpinact-bg: #ffffff;
+  --wpinact-surface: #fff1f2;
+  --wpinact-surface-border: #fecdd3;
+  --wpinact-primary: #dc2626;
+  --wpinact-primary-hover: #b91c1c;
+  --wpinact-primary-shadow: rgba(220, 38, 38, 0.26);
+  --wpinact-icon-bg: #fee2e2;
+  --wpinact-icon-fg: #dc2626;
+  --wpinact-timer: #b91c1c;
+  --wpinact-progress-bg: #fecdd3;
+  --wpinact-progress-fill: linear-gradient(90deg, #f97316 0%, #dc2626 100%);
+  --wpinact-header-tint: rgba(220, 38, 38, 0.07);
+  --wpinact-hero-grad: linear-gradient(155deg, #7f1d1d 0%, #dc2626 55%, #ea580c 100%);
+  --wpinact-ring-track: #fee2e2;
+  --wpinact-ring-stroke: #dc2626;
+  --wpinact-digit-bg: #450a0a;
+  --wpinact-digit-fg: #fef2f2;
+}
+
+/* ==========================================================================
+   DARK MODE PALETTES (Blu Scuro, Arancione Scuro & Co.)
+   ========================================================================== */
+
+.wpinact-overlay.wpinact-mode-dark {
+  --wpinact-backdrop: rgba(2, 6, 23, 0.82);
+  --wpinact-shadow: 0 28px 60px -12px rgba(0, 0, 0, 0.65);
+  --wpinact-text: #f8fafc;
+  --wpinact-muted: #cbd5e1;
+  --wpinact-label: #94a3b8;
+  --wpinact-secondary-bg: rgba(255, 255, 255, 0.08);
+  --wpinact-secondary-hover: rgba(255, 255, 255, 0.14);
+  --wpinact-secondary-text: #e2e8f0;
+  --wpinact-secondary-border: rgba(255, 255, 255, 0.16);
+}
+
+/* Dark Blue (Blu Scuro) */
+.wpinact-overlay.wpinact-mode-dark.wpinact-theme-dark_blue {
+  --wpinact-bg: #0c1a36;
+  --wpinact-surface: #13254b;
+  --wpinact-surface-border: rgba(96, 165, 250, 0.28);
+  --wpinact-box-border: rgba(96, 165, 250, 0.3);
+  --wpinact-primary: #3b82f6;
+  --wpinact-primary-hover: #2563eb;
+  --wpinact-primary-shadow: rgba(59, 130, 246, 0.35);
+  --wpinact-icon-bg: rgba(59, 130, 246, 0.22);
+  --wpinact-icon-fg: #60a5fa;
+  --wpinact-timer: #fbbf24;
+  --wpinact-progress-bg: rgba(148, 163, 184, 0.22);
+  --wpinact-progress-fill: linear-gradient(90deg, #38bdf8 0%, #fbbf24 100%);
+  --wpinact-header-tint: rgba(59, 130, 246, 0.14);
+  --wpinact-hero-grad: linear-gradient(155deg, #172554 0%, #1d4ed8 60%, #2563eb 100%);
+  --wpinact-ring-track: rgba(96, 165, 250, 0.2);
+  --wpinact-ring-stroke: #38bdf8;
+  --wpinact-digit-bg: #060f24;
+  --wpinact-digit-fg: #7dd3fc;
+}
+
+/* Dark Orange (Arancione Scuro) */
+.wpinact-overlay.wpinact-mode-dark.wpinact-theme-dark_orange {
+  --wpinact-backdrop: rgba(15, 7, 2, 0.84);
+  --wpinact-bg: #261206;
+  --wpinact-surface: #381b09;
+  --wpinact-surface-border: rgba(251, 146, 60, 0.32);
+  --wpinact-box-border: rgba(251, 146, 60, 0.35);
+  --wpinact-text: #fff7ed;
+  --wpinact-muted: #fed7aa;
+  --wpinact-label: #fdba74;
+  --wpinact-primary: #ea580c;
+  --wpinact-primary-hover: #c2410c;
+  --wpinact-primary-shadow: rgba(234, 88, 12, 0.38);
+  --wpinact-secondary-bg: rgba(255, 237, 213, 0.1);
+  --wpinact-secondary-hover: rgba(255, 237, 213, 0.18);
+  --wpinact-secondary-text: #ffedd5;
+  --wpinact-secondary-border: rgba(253, 186, 116, 0.28);
+  --wpinact-icon-bg: rgba(249, 115, 22, 0.24);
+  --wpinact-icon-fg: #fb923c;
+  --wpinact-timer: #fde047;
+  --wpinact-progress-bg: rgba(253, 186, 116, 0.2);
+  --wpinact-progress-fill: linear-gradient(90deg, #fb923c 0%, #ef4444 100%);
+  --wpinact-header-tint: rgba(234, 88, 12, 0.18);
+  --wpinact-hero-grad: linear-gradient(155deg, #431407 0%, #9a3412 55%, #ea580c 100%);
+  --wpinact-ring-track: rgba(251, 146, 60, 0.22);
+  --wpinact-ring-stroke: #fb923c;
+  --wpinact-digit-bg: #170902;
+  --wpinact-digit-fg: #fdba74;
+}
+
+/* Dark Charcoal (Antracite Scuro) */
+.wpinact-overlay.wpinact-mode-dark.wpinact-theme-dark_charcoal {
+  --wpinact-bg: #18181b;
+  --wpinact-surface: #27272a;
+  --wpinact-surface-border: rgba(255, 255, 255, 0.12);
+  --wpinact-box-border: rgba(255, 255, 255, 0.14);
+  --wpinact-text: #fafafa;
+  --wpinact-muted: #d4d4d8;
+  --wpinact-label: #a1a1aa;
+  --wpinact-primary: #3b82f6;
+  --wpinact-primary-hover: #2563eb;
+  --wpinact-primary-shadow: rgba(59, 130, 246, 0.32);
+  --wpinact-icon-bg: rgba(245, 158, 11, 0.2);
+  --wpinact-icon-fg: #fbbf24;
+  --wpinact-timer: #f87171;
+  --wpinact-progress-bg: rgba(255, 255, 255, 0.14);
+  --wpinact-progress-fill: linear-gradient(90deg, #f59e0b 0%, #ef4444 100%);
+  --wpinact-header-tint: rgba(255, 255, 255, 0.05);
+  --wpinact-hero-grad: linear-gradient(155deg, #09090b 0%, #27272a 55%, #3f3f46 100%);
+  --wpinact-ring-track: rgba(255, 255, 255, 0.14);
+  --wpinact-ring-stroke: #fbbf24;
+  --wpinact-digit-bg: #09090b;
+  --wpinact-digit-fg: #f87171;
+}
+
+/* Dark Emerald (Verde Notte) */
+.wpinact-overlay.wpinact-mode-dark.wpinact-theme-dark_emerald {
+  --wpinact-bg: #062019;
+  --wpinact-surface: #0b2f24;
+  --wpinact-surface-border: rgba(52, 211, 153, 0.25);
+  --wpinact-box-border: rgba(52, 211, 153, 0.28);
+  --wpinact-text: #ecfdf5;
+  --wpinact-muted: #a7f3d0;
+  --wpinact-label: #6ee7b7;
+  --wpinact-primary: #10b981;
+  --wpinact-primary-hover: #059669;
+  --wpinact-primary-shadow: rgba(16, 185, 129, 0.32);
+  --wpinact-icon-bg: rgba(16, 185, 129, 0.22);
+  --wpinact-icon-fg: #34d399;
+  --wpinact-timer: #fde047;
+  --wpinact-progress-bg: rgba(110, 231, 183, 0.18);
+  --wpinact-progress-fill: linear-gradient(90deg, #34d399 0%, #fbbf24 100%);
+  --wpinact-header-tint: rgba(16, 185, 129, 0.14);
+  --wpinact-hero-grad: linear-gradient(155deg, #022c22 0%, #065f46 55%, #059669 100%);
+  --wpinact-ring-track: rgba(52, 211, 153, 0.2);
+  --wpinact-ring-stroke: #34d399;
+  --wpinact-digit-bg: #02140f;
+  --wpinact-digit-fg: #6ee7b7;
+}
+
+/* Dark Purple (Viola Notte) */
+.wpinact-overlay.wpinact-mode-dark.wpinact-theme-dark_purple {
+  --wpinact-bg: #160e29;
+  --wpinact-surface: #22163f;
+  --wpinact-surface-border: rgba(167, 139, 250, 0.26);
+  --wpinact-box-border: rgba(167, 139, 250, 0.3);
+  --wpinact-text: #f5f3ff;
+  --wpinact-muted: #ddd6fe;
+  --wpinact-label: #c4b5fd;
+  --wpinact-primary: #8b5cf6;
+  --wpinact-primary-hover: #7c3aed;
+  --wpinact-primary-shadow: rgba(139, 92, 246, 0.35);
+  --wpinact-icon-bg: rgba(139, 92, 246, 0.24);
+  --wpinact-icon-fg: #a78bfa;
+  --wpinact-timer: #f472b6;
+  --wpinact-progress-bg: rgba(196, 181, 253, 0.18);
+  --wpinact-progress-fill: linear-gradient(90deg, #a78bfa 0%, #f472b6 100%);
+  --wpinact-header-tint: rgba(139, 92, 246, 0.15);
+  --wpinact-hero-grad: linear-gradient(155deg, #2e1065 0%, #5b21b6 55%, #7c3aed 100%);
+  --wpinact-ring-track: rgba(167, 139, 250, 0.22);
+  --wpinact-ring-stroke: #c084fc;
+  --wpinact-digit-bg: #0c0617;
+  --wpinact-digit-fg: #e9d5ff;
+}
+
+/* ==========================================================================
+   BASE MODAL COMPONENTS
+   ========================================================================== */
+
 .wpinact-modal-box {
-  background: #ffffff;
+  background: var(--wpinact-bg);
+  color: var(--wpinact-text);
   border-radius: 14px;
-  width: 90%;
+  width: 100%;
   max-width: 480px;
   padding: 28px;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--wpinact-shadow), 0 0 0 1px var(--wpinact-box-border);
   transform: scale(0.95);
-  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease;
   text-align: center;
+  overflow: hidden;
+  position: relative;
 }
 
 .wpinact-overlay.wpinact-visible .wpinact-modal-box {
   transform: scale(1);
 }
 
+/* Visual attention pulse on active alert (helps inside iframes & cross-origin frames) */
+@keyframes wpinactAttentionBorder {
+  0%, 100% {
+    box-shadow: var(--wpinact-shadow), 0 0 0 2px var(--wpinact-primary);
+  }
+  50% {
+    box-shadow: var(--wpinact-shadow), 0 0 0 5px var(--wpinact-primary-shadow);
+  }
+}
+
+.wpinact-overlay.wpinact-visible.wpinact-attention-active .wpinact-modal-box {
+  animation: wpinactAttentionBorder 1.8s ease-in-out infinite;
+}
+
 .wpinact-modal-header {
   margin-bottom: 16px;
+}
+
+.wpinact-header-text {
+  min-width: 0;
 }
 
 .wpinact-modal-icon {
@@ -53,18 +367,20 @@
   height: 52px;
   margin: 0 auto 12px;
   border-radius: 50%;
-  background: #fef3c7;
-  color: #d97706;
+  background: var(--wpinact-icon-bg);
+  color: var(--wpinact-icon-fg);
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .wpinact-title {
   margin: 0;
   font-size: 20px;
   font-weight: 700;
-  color: #0f172a;
+  line-height: 1.3;
+  color: var(--wpinact-text);
 }
 
 .wpinact-modal-body {
@@ -73,16 +389,24 @@
 
 .wpinact-message {
   font-size: 14px;
-  line-height: 1.5;
-  color: #475569;
+  line-height: 1.55;
+  color: var(--wpinact-muted);
   margin: 0 0 20px;
 }
 
+.wpinact-overlay.wpinact-state-loggedout .wpinact-message {
+  margin-bottom: 0;
+}
+
 .wpinact-countdown-container {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: var(--wpinact-surface);
+  border: 1px solid var(--wpinact-surface-border);
   border-radius: 10px;
   padding: 16px;
+}
+
+.wpinact-overlay.wpinact-state-loggedout .wpinact-countdown-container {
+  display: none;
 }
 
 .wpinact-countdown-label {
@@ -91,7 +415,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #64748b;
+  color: var(--wpinact-label);
   margin-bottom: 6px;
 }
 
@@ -99,16 +423,95 @@
   font-size: 36px;
   font-weight: 800;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  color: #dc2626;
+  color: var(--wpinact-timer);
   letter-spacing: 2px;
   line-height: 1;
   margin-bottom: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Circular Ring Timer Widget (only shown in radial_ring) */
+.wpinact-ring-wrapper {
+  display: none;
+  position: relative;
+  width: 126px;
+  height: 126px;
+  margin: 8px auto 12px;
+}
+
+.wpinact-ring-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  filter: drop-shadow(0 0 8px var(--wpinact-primary-shadow));
+}
+
+.wpinact-ring-bg {
+  fill: none;
+  stroke: var(--wpinact-ring-track);
+  stroke-width: 9;
+}
+
+.wpinact-ring-fg {
+  fill: none;
+  stroke: var(--wpinact-ring-stroke);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-dasharray: 326.73;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 1s linear;
+}
+
+.wpinact-ring-timer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--wpinact-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Digital Split Blocks Widget (only shown in digital_blocks) */
+.wpinact-digital-blocks {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 12px;
+}
+
+.wpinact-digit-cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 66px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--wpinact-digit-bg);
+  color: var(--wpinact-digit-fg);
+  font-size: 32px;
+  font-weight: 800;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 2px;
+  box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.08);
+}
+
+.wpinact-digit-sep {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--wpinact-primary);
+  animation: wpinactPulse 1s ease-in-out infinite;
 }
 
 .wpinact-progress-track {
   width: 100%;
   height: 6px;
-  background: #e2e8f0;
+  background: var(--wpinact-progress-bg);
   border-radius: 9999px;
   overflow: hidden;
 }
@@ -116,7 +519,7 @@
 .wpinact-progress-fill {
   height: 100%;
   width: 100%;
-  background: linear-gradient(90deg, #f59e0b 0%, #ef4444 100%);
+  background: var(--wpinact-progress-fill);
   border-radius: 9999px;
   transition: width 1s linear;
 }
@@ -133,42 +536,565 @@
   border-radius: 8px;
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.25;
   cursor: pointer;
   border: none;
   transition: all 0.15s ease;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
 }
 
 .wpinact-btn-secondary {
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
+  background: var(--wpinact-secondary-bg);
+  color: var(--wpinact-secondary-text);
+  border: 1px solid var(--wpinact-secondary-border);
 }
 
 .wpinact-btn-secondary:hover {
-  background: #e2e8f0;
-  color: #1e293b;
+  background: var(--wpinact-secondary-hover);
+  color: var(--wpinact-text);
 }
 
 .wpinact-btn-primary {
-  background: #2563eb;
-  color: #ffffff;
-  box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2);
+  background: var(--wpinact-primary);
+  color: var(--wpinact-primary-text);
+  box-shadow: 0 4px 10px -1px var(--wpinact-primary-shadow);
 }
 
 .wpinact-btn-primary:hover {
-  background: #1d4ed8;
+  background: var(--wpinact-primary-hover);
 }
 
 .wpinact-btn:focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--wpinact-primary);
   outline-offset: 2px;
 }
 
 @keyframes wpinactPulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.06); }
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.06); opacity: 0.88; }
 }
 
 .wpinact-overlay.wpinact-visible .wpinact-modal-icon {
   animation: wpinactPulse 2s ease-in-out infinite;
+}
+
+/* ==========================================================================
+   8 DISTINCT POPUP & BANNER DESIGNS
+   ========================================================================== */
+
+/* 1. Classic Card (Default) */
+.wpinact-design-classic_card {
+  --wpinact-backdrop-blur: 6px;
+}
+.wpinact-design-classic_card .wpinact-modal-box {
+  border-radius: 14px;
+}
+
+/* 2. Modern Banner (Horizontal header + sleek pill timer + right-aligned actions) */
+.wpinact-design-modern_banner {
+  --wpinact-backdrop-blur: 4px;
+}
+.wpinact-design-modern_banner .wpinact-modal-box {
+  max-width: 520px;
+  border-radius: 18px;
+  padding: 24px 28px;
+  text-align: left;
+}
+.wpinact-design-modern_banner .wpinact-modal-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--wpinact-surface-border);
+}
+.wpinact-design-modern_banner .wpinact-modal-icon {
+  margin: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.wpinact-design-modern_banner .wpinact-countdown-container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+}
+.wpinact-design-modern_banner .wpinact-countdown-label {
+  margin-bottom: 0;
+}
+.wpinact-design-modern_banner .wpinact-timer-display {
+  font-size: 28px;
+  margin-bottom: 0;
+}
+.wpinact-design-modern_banner .wpinact-progress-track {
+  flex-basis: 100%;
+  margin-top: 2px;
+}
+.wpinact-design-modern_banner .wpinact-modal-footer {
+  justify-content: flex-end;
+}
+.wpinact-design-modern_banner .wpinact-btn {
+  flex: 0 1 auto;
+  min-width: 140px;
+}
+
+/* 3. Minimal Clean (Compact, subtle veil blur, crisp top accent bar) */
+.wpinact-design-minimal_clean {
+  --wpinact-backdrop-blur: 2px;
+}
+.wpinact-design-minimal_clean.wpinact-mode-light {
+  --wpinact-backdrop: rgba(15, 23, 42, 0.42);
+}
+.wpinact-design-minimal_clean .wpinact-modal-box {
+  max-width: 400px;
+  border-radius: 10px;
+  padding: 24px;
+  border-top: 4px solid var(--wpinact-primary);
+  text-align: left;
+}
+.wpinact-design-minimal_clean .wpinact-modal-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.wpinact-design-minimal_clean .wpinact-modal-icon {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  background: transparent;
+  border-radius: 6px;
+}
+.wpinact-design-minimal_clean .wpinact-title {
+  font-size: 18px;
+}
+.wpinact-design-minimal_clean .wpinact-countdown-container {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--wpinact-surface-border);
+  border-bottom: 1px solid var(--wpinact-surface-border);
+  border-radius: 0;
+  padding: 12px 0;
+}
+.wpinact-design-minimal_clean .wpinact-timer-display {
+  font-size: 28px;
+  margin-bottom: 8px;
+}
+.wpinact-design-minimal_clean .wpinact-btn {
+  border-radius: 6px;
+  padding: 10px 14px;
+}
+
+/* 4. Radial Ring (Cinema heavy blur + animated SVG Circular Progress Ring) */
+.wpinact-design-radial_ring {
+  --wpinact-backdrop: rgba(2, 6, 23, 0.78);
+  --wpinact-backdrop-blur: 14px;
+}
+.wpinact-design-radial_ring .wpinact-modal-box {
+  max-width: 440px;
+  border-radius: 22px;
+  padding: 30px 28px;
+}
+.wpinact-design-radial_ring .wpinact-modal-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+}
+.wpinact-design-radial_ring .wpinact-ring-wrapper {
+  display: block;
+}
+.wpinact-design-radial_ring .wpinact-timer-display,
+.wpinact-design-radial_ring .wpinact-progress-track {
+  display: none;
+}
+.wpinact-design-radial_ring .wpinact-countdown-container {
+  border-radius: 16px;
+  padding: 16px;
+}
+.wpinact-design-radial_ring .wpinact-btn {
+  border-radius: 12px;
+}
+
+/* 5. Split Hero (Two-column layout: colored gradient left column + content right column) */
+.wpinact-design-split_hero {
+  --wpinact-backdrop-blur: 10px;
+}
+.wpinact-design-split_hero .wpinact-modal-box {
+  max-width: 620px;
+  padding: 0;
+  border-radius: 16px;
+  text-align: left;
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  grid-template-rows: auto 1fr auto;
+}
+.wpinact-design-split_hero .wpinact-modal-box::before {
+  content: "";
+  grid-column: 1;
+  grid-row: 1 / -1;
+  background: var(--wpinact-hero-grad);
+}
+.wpinact-design-split_hero .wpinact-modal-header,
+.wpinact-design-split_hero .wpinact-modal-body {
+  display: contents;
+}
+.wpinact-design-split_hero .wpinact-modal-icon {
+  grid-column: 1;
+  grid-row: 1;
+  z-index: 1;
+  margin: 28px auto 12px;
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+.wpinact-design-split_hero .wpinact-countdown-container {
+  grid-column: 1;
+  grid-row: 2 / span 2;
+  z-index: 1;
+  align-self: center;
+  margin: 0 18px 28px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  text-align: center;
+  padding: 14px 12px;
+}
+.wpinact-design-split_hero .wpinact-countdown-label {
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 11px;
+}
+.wpinact-design-split_hero .wpinact-timer-display {
+  color: #ffffff;
+  font-size: 30px;
+  margin-bottom: 10px;
+}
+.wpinact-design-split_hero .wpinact-progress-track {
+  background: rgba(255, 255, 255, 0.24);
+}
+.wpinact-design-split_hero .wpinact-header-text {
+  grid-column: 2;
+  grid-row: 1;
+  padding: 28px 28px 10px;
+}
+.wpinact-design-split_hero .wpinact-message {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 0 28px;
+  margin-bottom: 20px;
+  align-self: start;
+}
+.wpinact-design-split_hero .wpinact-modal-footer {
+  grid-column: 2;
+  grid-row: 3;
+  padding: 0 28px 28px;
+  justify-content: flex-end;
+}
+.wpinact-design-split_hero.wpinact-state-loggedout .wpinact-modal-icon {
+  grid-row: 1 / -1;
+  align-self: center;
+  margin: 28px auto;
+}
+
+/* 6. Digital Blocks (Security Console / Split MM : SS Blocks + Vignette Backdrop) */
+.wpinact-design-digital_blocks {
+  --wpinact-backdrop: radial-gradient(circle at center, rgba(15, 23, 42, 0.55) 0%, rgba(2, 6, 23, 0.88) 100%);
+  --wpinact-backdrop-blur: 5px;
+}
+.wpinact-design-digital_blocks .wpinact-modal-box {
+  max-width: 470px;
+  border-radius: 8px;
+  padding: 0;
+  border-top: 3px solid var(--wpinact-primary);
+}
+.wpinact-design-digital_blocks .wpinact-modal-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 24px;
+  margin-bottom: 0;
+  background: var(--wpinact-header-tint);
+  border-bottom: 1px solid var(--wpinact-surface-border);
+  text-align: left;
+}
+.wpinact-design-digital_blocks .wpinact-modal-icon {
+  margin: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+}
+.wpinact-design-digital_blocks .wpinact-modal-body {
+  padding: 20px 24px 0;
+  margin-bottom: 20px;
+}
+.wpinact-design-digital_blocks .wpinact-digital-blocks {
+  display: flex;
+}
+.wpinact-design-digital_blocks .wpinact-timer-display {
+  display: none;
+}
+.wpinact-design-digital_blocks .wpinact-modal-footer {
+  padding: 0 24px 24px;
+}
+.wpinact-design-digital_blocks .wpinact-btn {
+  border-radius: 6px;
+}
+
+/* 7. Floating Glass (Frosted translucent glass + heavy backdrop blur + pill buttons) */
+.wpinact-design-floating_glass {
+  --wpinact-backdrop-blur: 20px;
+}
+.wpinact-design-floating_glass .wpinact-modal-box {
+  max-width: 470px;
+  border-radius: 26px;
+  padding: 32px;
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  box-shadow: var(--wpinact-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 0 1px var(--wpinact-surface-border);
+}
+.wpinact-design-floating_glass.wpinact-mode-light .wpinact-modal-box {
+  background: color-mix(in srgb, var(--wpinact-bg) 88%, transparent);
+}
+.wpinact-design-floating_glass.wpinact-mode-dark .wpinact-modal-box {
+  background: color-mix(in srgb, var(--wpinact-bg) 85%, transparent);
+}
+.wpinact-design-floating_glass .wpinact-modal-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 20px;
+}
+.wpinact-design-floating_glass .wpinact-countdown-container {
+  border-radius: 18px;
+}
+.wpinact-design-floating_glass .wpinact-btn {
+  border-radius: 9999px;
+  padding: 13px 20px;
+}
+
+/* 8. Bottom Bar (Non-Blocking Banner docked at the bottom of the page, NO backdrop) */
+.wpinact-overlay.wpinact-design-bottom_bar {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  pointer-events: none;
+}
+.wpinact-design-bottom_bar .wpinact-modal-box {
+  pointer-events: auto;
+  max-width: 940px;
+  width: 100%;
+  border-radius: 14px;
+  padding: 14px 20px;
+  text-align: left;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  box-shadow: 0 12px 35px -5px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--wpinact-box-border);
+  transform: translateY(16px);
+}
+.wpinact-overlay.wpinact-visible.wpinact-design-bottom_bar .wpinact-modal-box {
+  transform: translateY(0);
+}
+.wpinact-design-bottom_bar .wpinact-modal-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 0;
+  flex: 1 1 240px;
+}
+.wpinact-design-bottom_bar .wpinact-modal-icon {
+  margin: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+.wpinact-design-bottom_bar .wpinact-title {
+  font-size: 15px;
+}
+.wpinact-design-bottom_bar .wpinact-modal-body {
+  display: contents;
+}
+.wpinact-design-bottom_bar .wpinact-message {
+  flex: 2 1 240px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.wpinact-design-bottom_bar .wpinact-countdown-container {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  flex: 0 0 auto;
+}
+.wpinact-design-bottom_bar .wpinact-countdown-label {
+  display: none;
+}
+.wpinact-design-bottom_bar .wpinact-timer-display {
+  font-size: 20px;
+  margin-bottom: 0;
+  letter-spacing: 1px;
+}
+.wpinact-design-bottom_bar .wpinact-progress-track {
+  width: 54px;
+  height: 5px;
+}
+.wpinact-design-bottom_bar .wpinact-modal-footer {
+  flex: 0 0 auto;
+  gap: 8px;
+}
+.wpinact-design-bottom_bar .wpinact-btn {
+  flex: 0 0 auto;
+  padding: 9px 14px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+/* Responsive adjustments */
+@media (max-width: 640px) {
+  .wpinact-design-split_hero .wpinact-modal-box {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+  }
+  .wpinact-design-split_hero .wpinact-modal-box::before {
+    display: none;
+  }
+  .wpinact-design-split_hero .wpinact-modal-icon {
+    grid-column: 1;
+    grid-row: 1;
+    background: var(--wpinact-icon-bg);
+    color: var(--wpinact-icon-fg);
+    margin: 22px auto 8px;
+  }
+  .wpinact-design-split_hero .wpinact-header-text {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: center;
+    padding: 0 20px 8px;
+  }
+  .wpinact-design-split_hero .wpinact-message {
+    grid-column: 1;
+    grid-row: 3;
+    text-align: center;
+    padding: 0 20px;
+  }
+  .wpinact-design-split_hero .wpinact-countdown-container {
+    grid-column: 1;
+    grid-row: 4;
+    background: var(--wpinact-surface);
+    border-color: var(--wpinact-surface-border);
+    margin: 0 20px 18px;
+  }
+  .wpinact-design-split_hero .wpinact-countdown-label {
+    color: var(--wpinact-label);
+  }
+  .wpinact-design-split_hero .wpinact-timer-display {
+    color: var(--wpinact-timer);
+  }
+  .wpinact-design-split_hero .wpinact-modal-footer {
+    grid-column: 1;
+    grid-row: 5;
+    padding: 0 20px 22px;
+  }
+}
+
+@media (max-width: 520px) {
+  .wpinact-modal-box {
+    padding: 22px 18px;
+  }
+
+  .wpinact-modal-footer {
+    flex-direction: column-reverse;
+  }
+
+  .wpinact-design-modern_banner .wpinact-btn,
+  .wpinact-design-bottom_bar .wpinact-btn {
+    width: 100%;
+  }
+
+  .wpinact-design-bottom_bar .wpinact-modal-footer {
+    width: 100%;
+  }
+
+  .wpinact-design-digital_blocks .wpinact-modal-header,
+  .wpinact-design-digital_blocks .wpinact-modal-body,
+  .wpinact-design-digital_blocks .wpinact-modal-footer {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+}
+
+/* ==========================================================================
+   ADMIN LIVE PREVIEW CONTAINER SUPPORT
+   ========================================================================== */
+
+.wpinact-preview-stage {
+  position: relative;
+  min-height: 400px;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  border: 1px solid #dcdcde;
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+}
+
+.wpinact-preview-bg-sample {
+  position: absolute;
+  inset: 0;
+  padding: 24px;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  opacity: 0.72;
+}
+
+.wpinact-preview-bg-bar {
+  height: 14px;
+  border-radius: 6px;
+  background: #cbd5e1;
+}
+
+.wpinact-preview-bg-card {
+  height: 70px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+}
+
+.wpinact-preview-stage .wpinact-overlay.wpinact-is-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 1;
+  visibility: visible;
+  z-index: 2;
+}
+
+.wpinact-preview-stage .wpinact-overlay.wpinact-is-preview .wpinact-modal-box {
+  transform: scale(1);
+}
+
+.wpinact-preview-stage .wpinact-overlay.wpinact-is-preview.wpinact-design-bottom_bar {
+  padding: 12px;
+}
+
+.wpinact-preview-stage .wpinact-overlay.wpinact-is-preview .wpinact-modal-icon {
+  animation: none;
 }
