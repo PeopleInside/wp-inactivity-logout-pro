@@ -46,6 +46,7 @@ class AjaxHandler {
         wp_send_json_success( [
             'status'    => 'session_refreshed',
             'timestamp' => time(),
+            'nonce'     => wp_create_nonce( self::NONCE_ACTION ),
         ] );
     }
 
@@ -67,6 +68,15 @@ class AjaxHandler {
     }
 
     public function handle_logout_ajax() {
+        $redirect = Core::get_logout_redirect_url( 'inactivity_logout' );
+
+        if ( ! is_user_logged_in() ) {
+            wp_send_json_success( [
+                'logged_out' => true,
+                'redirect'   => $redirect,
+            ] );
+        }
+
         check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 
         $user_id = get_current_user_id();
@@ -80,7 +90,7 @@ class AjaxHandler {
 
         wp_send_json_success( [
             'logged_out' => true,
-            'redirect'   => add_query_arg( 'wpinact_status', 'inactivity_logout', wp_login_url() ),
+            'redirect'   => $redirect,
         ] );
     }
 }

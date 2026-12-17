@@ -2,9 +2,9 @@
 Contributors: PeopleInside
 Tags: logout, inactivity, security, session, closed tab, inactivity logout, auto logout
 Requires at least: 6.0
-Tested up to: 7.1.4
+Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: MIT License
 License URI: https://github.com/PeopleInside/wp-inactivity-logout-pro/blob/main/LICENSE
 Plugin URI: https://github.com/PeopleInside/wp-inactivity-logout-pro
@@ -48,6 +48,14 @@ This software is provided "AS IS", without any warranty. While it has been teste
 You use this software entirely at your own risk. The authors and contributors are not liable for any damages, data loss, or unexpected behavior resulting from its use, modification, or distribution. Always review and test the code independently before deploying it in critical or production environments.
 
 == Changelog ==
+
+= 1.1.3 =
+* Fix: Removed the `auth_cookie_expiration` override that caused active users in wp-admin to be logged out by WordPress core (`wp-auth-check`) 30 minutes after login.
+* Fix: Added automatic throttled server keepalive during real client activity and excluded passive WordPress Heartbeat pings from resetting server-side inactivity.
+* Fix: Pre-unlocked browser AudioContext on user gesture so warning sounds play reliably, and fixed countdown deadline alignment across background/throttled tabs.
+* New: Configurable audio repeat count (default 3 times) and 5 built-in gentle local chime presets with a live preview button in Settings.
+* New: Browser tab title flashing with live countdown and dynamic warning favicon badge during the inactivity modal.
+* Tested up to WordPress 7.2.
 
 = 1.1.2 =
 * Self-update improvement

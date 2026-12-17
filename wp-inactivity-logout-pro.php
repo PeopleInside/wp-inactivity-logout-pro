@@ -3,7 +3,7 @@
  * Plugin Name: WP Inactivity Logout Pro
  * Plugin URI: https://github.com/PeopleInside/wp-inactivity-logout-pro
  * Description: Automatic inactivity logout with closed-tab server-side protection, customizable countdown warning popup, and full bilingual support (IT/EN).
- * Version: 1.1.2
+ * Version: 1.1.3
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * Author: PeopleInside
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Costanti principali del plugin
-define( 'WPINACT_VERSION', '1.1.2' );
+define( 'WPINACT_VERSION', '1.1.3' );
 define( 'WPINACT_PLUGIN_FILE', __FILE__ );
 define( 'WPINACT_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WPINACT_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -91,6 +91,9 @@ register_activation_hook( __FILE__, function() {
 		'redirect_type'            => 'login_notice',
 		'custom_redirect_url'      => '',
 		'enable_audio_alert'       => true,
+		'audio_sound_preset'       => 'soft_chime',
+		'audio_repeat_count'       => 3,
+		'enable_title_alert'       => true,
 		'enable_multi_tab_sync'    => true,
 		'strings_it'               => [
 			'modal_title'      => 'Sessione in scadenza per inattività',
@@ -100,6 +103,7 @@ register_activation_hook( __FILE__, function() {
 			'btn_logout_now'   => 'Disconnettiti ora',
 			'loggedout_notice' => 'Sei stato disconnesso per inattività prolungata.',
 			'closed_tab_notice'=> 'La tua sessione precedente è scaduta mentre la scheda era chiusa.',
+			'tab_alert_title'  => 'Sessione in scadenza!',
 		],
 		'strings_en'               => [
 			'modal_title'      => 'Session Expiring Due to Inactivity',
@@ -109,6 +113,7 @@ register_activation_hook( __FILE__, function() {
 			'btn_logout_now'   => 'Log Out Now',
 			'loggedout_notice' => 'You have been logged out due to extended inactivity.',
 			'closed_tab_notice'=> 'Your previous session expired while your browser tab was closed.',
+			'tab_alert_title'  => 'Session Expiring!',
 		],
 	];
 

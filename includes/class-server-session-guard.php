@@ -31,9 +31,6 @@ class ServerSessionGuard {
         // Compatibilità con User Switching: aggiorna il timestamp all'avvio e al ritorno dallo switch
         add_action( 'switch_to_user', [ $this, 'on_user_switch' ], 10, 2 );
         add_action( 'switch_back_user', [ $this, 'on_user_switch' ], 10, 2 );
-
-        // Regola la scadenza massima dei cookie
-        add_filter( 'auth_cookie_expiration', [ $this, 'filter_auth_cookie_expiration' ], 10, 3 );
     }
 
     /**
@@ -98,13 +95,40 @@ class ServerSessionGuard {
             return;
         }
 
+        $is_ajax     = function_exists( 'wp_doing_ajax' ) && wp_doing_ajax();
+        $ajax_action = ( $is_ajax && isset( $_REQUEST['action'] ) )
+            ? sanitize_key( wp_unslash( (string) $_REQUEST['action'] ) )
+            : '';
+
+        // Lascia completare l'handler di logout esplicito senza interferire con un 401 anticipato
+        if ( $is_ajax && 'wpinact_logout_now' === $ajax_action ) {
+            return;
+        }
+
+        // Rispetta l'ambito configurato per le richieste di pagina normali (mantenendo sempre attivi keepalive e heartbeat)
+        $area = $options['enforce_area'] ?? 'all';
+        if ( ! $is_ajax ) {
+            $is_rest_req = ( defined( 'REST_REQUEST' ) && REST_REQUEST )
+                || ( isset( $_SERVER['REQUEST_URI'] ) && false !== strpos( (string) $_SERVER['REQUEST_URI'], '/wp-json/' ) )
+                || isset( $_GET['rest_route'] );
+
+            if ( ! $is_rest_req ) {
+                if ( 'admin_only' === $area && ! is_admin() ) {
+                    return;
+                }
+                if ( 'frontend_only' === $area && is_admin() ) {
+                    return;
+                }
+            }
+        }
+
         // Evita redirect loop se siamo già sulla pagina di login (wp-login.php)
         global $pagenow;
         if ( 'wp-login.php' === $pagenow || ( isset( $_SERVER['SCRIPT_NAME'] ) && false !== strpos( (string) $_SERVER['SCRIPT_NAME'], 'wp-login.php' ) ) ) {
             return;
         }
 
-        $timeout_seconds = (int) ( ( $options['timeout_minutes'] ?? 30 ) * 60 );
+        $timeout_seconds = max( 60, (int) ( ( $options['timeout_minutes'] ?? 30 ) * 60 ) );
         $last_activity   = (int) get_user_meta( $user_id, self::META_KEY_LAST_ACTIVITY, true );
         $current_time    = time();
 
@@ -121,7 +145,6 @@ class ServerSessionGuard {
             // Distrugge la sessione con le API native e sicure di WordPress
             $this->destroy_user_session( $user_id );
 
-            $is_ajax = function_exists( 'wp_doing_ajax' ) && wp_doing_ajax();
             $is_rest = ( defined( 'REST_REQUEST' ) && REST_REQUEST )
                 || ( isset( $_SERVER['REQUEST_URI'] ) && false !== strpos( (string) $_SERVER['REQUEST_URI'], '/wp-json/' ) )
                 || isset( $_GET['rest_route'] );
@@ -135,31 +158,21 @@ class ServerSessionGuard {
                     : 'Session expired due to prolonged inactivity.';
 
                 wp_send_json_error( [
-                    'code'    => 'session_timeout_closed_tab',
-                    'message' => $msg,
+                    'code'     => 'session_timeout_closed_tab',
+                    'message'  => $msg,
+                    'redirect' => Core::get_logout_redirect_url( 'closed_tab_expired' ),
                 ], 401 );
                 exit;
             }
 
             // Calcolo dell'URL di destinazione in base alla configurazione
             $redirect_type = $options['redirect_type'] ?? 'login_notice';
-            $redirect_url  = '';
-
-            if ( 'custom_url' === $redirect_type && ! empty( $options['custom_redirect_url'] ) ) {
-                $redirect_url = esc_url_raw( $options['custom_redirect_url'] );
-            } elseif ( 'front_page' === $redirect_type ) {
-                $redirect_url = add_query_arg( [ 'wpinact_status' => 'closed_tab_expired' ], home_url( '/' ) );
-            } else {
-                $redirect_url = add_query_arg(
-                    [ 'wpinact_status' => 'closed_tab_expired' ],
-                    wp_login_url()
-                );
-            }
+            $redirect_url  = Core::get_logout_redirect_url( 'closed_tab_expired' );
 
             // Fallback robusto se gli header HTTP sono già stati inviati
             if ( headers_sent() ) {
                 echo '<meta http-equiv="refresh" content="0;url=' . esc_url( $redirect_url ) . '">';
-                echo '<script>window.location.href=' . json_encode( $redirect_url ) . ';</script>';
+                echo '<script>window.location.href=' . wp_json_encode( $redirect_url ) . ';</script>';
                 exit;
             }
 
@@ -169,6 +182,12 @@ class ServerSessionGuard {
                 wp_safe_redirect( $redirect_url );
             }
             exit;
+        }
+
+        // Il background WordPress Heartbeat NON deve mascherare l'inattività reale dell'utente:
+        // solo richieste reali (o wpinact_keepalive inviato su attività client reale) aggiornano il timestamp.
+        if ( $is_ajax && 'heartbeat' === $ajax_action ) {
+            return;
         }
 
         // Throttling di scrittura DB: aggiorna il timestamp solo dopo 60 secondi
@@ -203,16 +222,10 @@ class ServerSessionGuard {
     }
 
     /**
-     * Filtra la durata dei cookie di autenticazione in modo sicuro per PHP 8.5.
+     * Mantenuto per retrocompatibilità: non accorcia più la scadenza del cookie WordPress
+     * perché causava la disconnessione forzata di utenti attivi dopo timeout_minutes dal login.
      */
     public function filter_auth_cookie_expiration( $expiration, $user_id = 0, $remember = false ) {
-        $options = Core::get_settings();
-        if ( ! empty( $options['enable_closed_tab_guard'] ) ) {
-            $timeout_seconds = (int) ( ( $options['timeout_minutes'] ?? 30 ) * 60 );
-            if ( $timeout_seconds > 0 ) {
-                return (int) max( $timeout_seconds, 1800 );
-            }
-        }
         return (int) $expiration;
     }
 
