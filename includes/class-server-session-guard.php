@@ -18,9 +18,12 @@ class ServerSessionGuard {
     const META_KEY_LAST_ACTIVITY = '_wpinact_last_activity';
     const THROTTLE_SECONDS       = 60; // Aggiorna il timestamp nel DB max 1 volta ogni 60s
 
+    private bool $show_frontend_expired_popup = false;
+
     public function init() {
         // 'init' garantisce che l'ambiente WordPress e pluggable.php siano pronti
         add_action( 'init', [ $this, 'verify_session_inactivity' ], 1 );
+        add_action( 'wp_enqueue_scripts', [ $this, 'maybe_enqueue_frontend_expired_popup' ], 20 );
 
         // Avviso personalizzato sulla schermata wp-login.php
         add_filter( 'login_message', [ $this, 'render_login_inactivity_notice' ] );
@@ -31,6 +34,21 @@ class ServerSessionGuard {
         // Compatibilità con User Switching: aggiorna il timestamp all'avvio e al ritorno dallo switch
         add_action( 'switch_to_user', [ $this, 'on_user_switch' ], 10, 2 );
         add_action( 'switch_back_user', [ $this, 'on_user_switch' ], 10, 2 );
+    }
+
+    /**
+     * Se la sessione è scaduta a scheda chiusa sul frontend e l'opzione no-redirect è attiva,
+     * carica il popup di notifica anche se l'utente è appena stato disconnesso.
+     */
+    public function maybe_enqueue_frontend_expired_popup() {
+        if ( ! $this->show_frontend_expired_popup ) {
+            return;
+        }
+
+        Core::enqueue_tracker_assets( [
+            'showLoggedOutImmediately' => true,
+            'loggedOutStatus'          => 'closed_tab_expired',
+        ] );
     }
 
     /**
@@ -142,6 +160,25 @@ class ServerSessionGuard {
 
         // CONTROLLO CRITICO: Il tempo trascorso a scheda chiusa/inattività supera la soglia?
         if ( $elapsed > $timeout_seconds ) {
+            $no_redirect = ! empty( $options['disable_logout_redirect'] );
+
+            $raw_return_url = '';
+            if ( $is_ajax && isset( $_POST['return_url'] ) ) {
+                $raw_return_url = wp_unslash( (string) $_POST['return_url'] );
+            } elseif ( ! $is_ajax ) {
+                $raw_return_url = Core::get_current_request_url();
+            }
+
+            $return_url = Core::sanitize_return_url( $raw_return_url );
+            if ( '' === $return_url && function_exists( 'wp_get_referer' ) ) {
+                $return_url = Core::sanitize_return_url( (string) wp_get_referer() );
+            }
+
+            // Registra nel log prima di distruggere la sessione
+            if ( class_exists( __NAMESPACE__ . '\ActivityLogger' ) ) {
+                ActivityLogger::log_event( 'logout_closed_tab', $user, $return_url );
+            }
+
             // Distrugge la sessione con le API native e sicure di WordPress
             $this->destroy_user_session( $user_id );
 
@@ -158,16 +195,23 @@ class ServerSessionGuard {
                     : 'Session expired due to prolonged inactivity.';
 
                 wp_send_json_error( [
-                    'code'     => 'session_timeout_closed_tab',
-                    'message'  => $msg,
-                    'redirect' => Core::get_logout_redirect_url( 'closed_tab_expired' ),
+                    'code'        => 'session_timeout_closed_tab',
+                    'message'     => $msg,
+                    'no_redirect' => $no_redirect,
+                    'redirect'    => Core::get_logout_redirect_url( 'closed_tab_expired', $return_url ),
                 ], 401 );
                 exit;
             }
 
+            // Se l'opzione no-redirect è attiva sul frontend, non reindirizza ma mostra il popup di avviso
+            if ( $no_redirect && ! is_admin() ) {
+                $this->show_frontend_expired_popup = true;
+                return;
+            }
+
             // Calcolo dell'URL di destinazione in base alla configurazione
             $redirect_type = $options['redirect_type'] ?? 'login_notice';
-            $redirect_url  = Core::get_logout_redirect_url( 'closed_tab_expired' );
+            $redirect_url  = Core::get_logout_redirect_url( 'closed_tab_expired', $return_url );
 
             // Fallback robusto se gli header HTTP sono già stati inviati
             if ( headers_sent() ) {

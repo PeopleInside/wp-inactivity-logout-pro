@@ -3,7 +3,7 @@
  * Plugin Name: WP Inactivity Logout Pro
  * Plugin URI: https://github.com/PeopleInside/wp-inactivity-logout-pro
  * Description: Automatic inactivity logout with closed-tab server-side protection, customizable countdown warning popup, and full bilingual support (IT/EN).
- * Version: 1.1.3
+ * Version: 1.1.4
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * Author: PeopleInside
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Costanti principali del plugin
-define( 'WPINACT_VERSION', '1.1.3' );
+define( 'WPINACT_VERSION', '1.1.4' );
 define( 'WPINACT_PLUGIN_FILE', __FILE__ );
 define( 'WPINACT_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WPINACT_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -30,6 +30,7 @@ define( 'WPINACT_TEXTDOMAIN', 'wp-inactivity-logout-pro' );
 // Inclusione sicura dei moduli
 $wpinact_includes = [
 	WPINACT_PLUGIN_DIR . 'includes/class-inactivity-core.php',
+	WPINACT_PLUGIN_DIR . 'includes/class-activity-logger.php',
 	WPINACT_PLUGIN_DIR . 'includes/class-server-session-guard.php',
 	WPINACT_PLUGIN_DIR . 'includes/class-admin-settings.php',
 	WPINACT_PLUGIN_DIR . 'includes/class-ajax-handler.php',
@@ -87,33 +88,49 @@ register_activation_hook( __FILE__, function() {
 		'warning_minutes'          => 15,
 		'enable_closed_tab_guard'  => true,
 		'enforce_area'             => 'all',
-		'selected_roles'           => ["administrator", "editor", "author", "shop_manager", "subscriber"],
+		'selected_roles'           => [ 'administrator', 'editor', 'author', 'shop_manager', 'subscriber' ],
 		'redirect_type'            => 'login_notice',
 		'custom_redirect_url'      => '',
-		'enable_audio_alert'       => true,
-		'audio_sound_preset'       => 'soft_chime',
-		'audio_repeat_count'       => 3,
-		'enable_title_alert'       => true,
-		'enable_multi_tab_sync'    => true,
+		'return_to_last_page'      => true,
+		'disable_logout_redirect'  => false,
+		'popup_design'               => 'classic_card',
+		'popup_color_mode'           => 'auto',
+		'popup_light_theme'          => 'classic_blue',
+		'popup_dark_theme'           => 'dark_blue',
+		'enable_audio_alert'         => true,
+		'audio_sound_preset'         => 'soft_chime',
+		'audio_repeat_count'         => 3,
+		'enable_audio_loop'          => false,
+		'enable_title_alert'         => true,
+		'enable_desktop_notification'=> false,
+		'enable_multi_tab_sync'      => true,
+		'enable_activity_log'        => true,
+		'log_max_entries'            => 200,
 		'strings_it'               => [
-			'modal_title'      => 'Sessione in scadenza per inattività',
-			'modal_message'    => 'Non abbiamo rilevato alcuna attività di recente. Per motivi di sicurezza, verrai disconnesso automaticamente.',
-			'countdown_label'  => 'Disconnessione automatica tra:',
-			'btn_stay_login'   => 'Rimani connesso',
-			'btn_logout_now'   => 'Disconnettiti ora',
-			'loggedout_notice' => 'Sei stato disconnesso per inattività prolungata.',
-			'closed_tab_notice'=> 'La tua sessione precedente è scaduta mentre la scheda era chiusa.',
-			'tab_alert_title'  => 'Sessione in scadenza!',
+			'modal_title'           => 'Sessione in scadenza per inattività',
+			'modal_message'         => 'Non abbiamo rilevato alcuna attività di recente. Per motivi di sicurezza, verrai disconnesso automaticamente.',
+			'countdown_label'       => 'Disconnessione automatica tra:',
+			'btn_stay_login'        => 'Rimani connesso',
+			'btn_logout_now'        => 'Disconnettiti ora',
+			'loggedout_notice'      => 'Sei stato disconnesso per inattività prolungata.',
+			'closed_tab_notice'     => 'La tua sessione precedente è scaduta mentre la scheda era chiusa.',
+			'tab_alert_title'       => 'Sessione in scadenza!',
+			'loggedout_popup_title' => 'Sessione scaduta',
+			'btn_login_again'       => 'Accedi di nuovo',
+			'btn_close_popup'       => 'Chiudi',
 		],
 		'strings_en'               => [
-			'modal_title'      => 'Session Expiring Due to Inactivity',
-			'modal_message'    => 'We have not detected any activity recently. For your security, you will be logged out automatically.',
-			'countdown_label'  => 'Automatic logout in:',
-			'btn_stay_login'   => 'Stay Logged In',
-			'btn_logout_now'   => 'Log Out Now',
-			'loggedout_notice' => 'You have been logged out due to extended inactivity.',
-			'closed_tab_notice'=> 'Your previous session expired while your browser tab was closed.',
-			'tab_alert_title'  => 'Session Expiring!',
+			'modal_title'           => 'Session Expiring Due to Inactivity',
+			'modal_message'         => 'We have not detected any activity recently. For your security, you will be logged out automatically.',
+			'countdown_label'       => 'Automatic logout in:',
+			'btn_stay_login'        => 'Stay Logged In',
+			'btn_logout_now'        => 'Log Out Now',
+			'loggedout_notice'      => 'You have been logged out due to extended inactivity.',
+			'closed_tab_notice'     => 'Your previous session expired while your browser tab was closed.',
+			'tab_alert_title'       => 'Session Expiring!',
+			'loggedout_popup_title' => 'Session Expired',
+			'btn_login_again'       => 'Log In Again',
+			'btn_close_popup'       => 'Close',
 		],
 	];
 

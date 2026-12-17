@@ -13,17 +13,21 @@ WP Inactivity Logout Pro protects WordPress user sessions across all roles (admi
 
 Unlike traditional plugins that only work via JavaScript while the browser tab is open, WP Inactivity Logout Pro introduces a **dual security barrier**:
 
-1. **Client-Side Engine**: Continuously monitors user activity (mouse, keyboard, touch, scroll) without displaying a popup while the user is active, syncing activity to the server via throttled keepalive requests. If the user becomes truly inactive, it displays a countdown popup synchronized across all open tabs via `BroadcastChannel` and `localStorage`, complete with a customizable local audio chime and flashing tab title/favicon alert.
+1. **Client-Side Engine**: Continuously monitors user activity (mouse, keyboard, touch, scroll) without displaying a popup while the user is active, syncing activity to the server via throttled keepalive requests. If the user becomes truly inactive, it displays a countdown popup synchronized across all open tabs via `BroadcastChannel` and `localStorage`, complete with a customizable local audio chime and flashing tab title alert.
 2. **Server-Side Closed-Tab Guard**: Records the last active timestamp. If a user closes the browser or tab and returns after the allowed time (e.g., 30 minutes), the session is immediately destroyed server-side on `init` using the native `wp_logout()` API, avoiding 500 errors or redirect loops.
 
 ## ✨ Key Features
 
 - **Continuous Activity Detection**: No premature popups or WordPress `wp-auth-check` session-expired prompts while the user is actively working.
 - **Customizable Warning & Countdown**: Set the logout time (e.g., 30 min) and the countdown warning (e.g., after 15 min).
-- **Local Gentle Audio Alerts**: Choose from 5 built-in non-stressful local sound presets, preview them in Settings, and configure repeat count (default: 3 times).
-- **Tab Title & Favicon Alert**: Flashes the browser tab title with the remaining countdown and switches the tab icon to a warning badge during the modal.
+- **8 Popup & Banner Designs + Auto Dark Mode**: Pick from 8 distinct popup and non-blocking bottom-bar layouts (with distinct icons, circular/digital timers, and backdrop blur levels), defaulting to Auto OS Light/Dark mode with customizable White Template and Dark Mode palettes (including Dark Blue and Dark Orange).
+- **Return to Previous Page on Re-Login**: Automatically redirects users back to the exact screen they were on after signing back in from the session-expired screen.
+- **Optional Popup-Only Logout (No Redirect)**: Optional setting (disabled by default) to display a logged-out popup without redirecting away from the page.
+- **Local Gentle Audio Alerts & Loop Mode**: Choose from 5 built-in non-stressful local sound presets, preview them in Settings, configure repeat count (default: 3 times), and optionally enable cyclic audio/silence looping until dismissed.
+- **Tab Title & Desktop Alerts**: Flashes the browser tab title (including same-origin iframe environments like WordPress Playground) without altering the site favicon, with optional Desktop Browser Notifications.
 - **Disable with 0**: Set warning minutes to 0 to completely disable the popup and perform a direct logout.
 - **Validity Check**: The warning value cannot be greater than or equal to the total logout time.
+- **Activity & Logout Log Tab**: Administrator-only (`manage_options`) history tracking automatic, closed-tab, and manual logouts plus postponed sessions ("Stay Logged In") with user details, filtering, and configurable row retention (10–500, default 200).
 - **Closed-Tab Protection**: Total security if the user closes the window and leaves the PC unattended.
 - **Fluid Tab Navigation**: 100% working admin tabs with integrated native JavaScript.
 - **Automatic Bilingual**: If WordPress is in English, the plugin and messages are in English; if in Italian, they are in Italian.

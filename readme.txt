@@ -4,7 +4,7 @@ Tags: logout, inactivity, security, session, closed tab, inactivity logout, auto
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.1.3
+Stable tag: 1.1.4
 License: MIT License
 License URI: https://github.com/PeopleInside/wp-inactivity-logout-pro/blob/main/LICENSE
 Plugin URI: https://github.com/PeopleInside/wp-inactivity-logout-pro
@@ -25,8 +25,12 @@ Unlike traditional plugins that only work via JavaScript while the browser tab i
 
 * **Continuous Activity Detection**: No premature popups while the user is interacting with the page.
 * **Customizable Warning & Countdown**: Set the logout time (e.g., 30 min) and the countdown warning (e.g., after 15 min).
+* **8 Popup & Banner Designs + Light/Dark Palettes**: Choose from 8 distinct modal and non-blocking bottom-bar layouts with custom icons, timer styles (circular ring, digital blocks, split hero), backdrop blur levels, and Light/Dark themes (Auto OS mode by default, including Dark Blue and Dark Orange).
+* **Return to Previous Page on Re-Login**: Automatically restores the exact screen where the user was located when logged out after signing back in.
+* **Optional Popup-Only Logout (No Redirect)**: Optional mode (disabled by default) to notify users of session expiration via popup without redirecting away from the current page.
 * **Disable with 0**: Set warning minutes to 0 to completely disable the popup and perform a direct logout.
 * **Validity Check**: The warning value cannot be greater than or equal to the total logout time.
+* **Activity & Logout Log Tab**: Administrator-only log (`manage_options`) tracking automatic, closed-tab, and manual logouts plus postponed sessions with the involved user, event filter, and configurable max rows (10–500, default 200).
 * **Closed-Tab Protection**: Total security if the user closes the window and leaves the PC unattended.
 * **Fluid Tab Navigation**: 100% working admin tabs with integrated native JavaScript.
 * **Automatic Bilingual**: If WordPress is in English, the plugin and messages are in English; if in Italian, they are in Italian.
@@ -48,6 +52,17 @@ This software is provided "AS IS", without any warranty. While it has been teste
 You use this software entirely at your own risk. The authors and contributors are not liable for any damages, data loss, or unexpected behavior resulting from its use, modification, or distribution. Always review and test the code independently before deploying it in critical or production environments.
 
 == Changelog ==
+
+= 1.1.4 =
+* New: Added 8 distinct popup & banner designs (Classic Card, Modern Banner, Minimal Clean, Radial Neon Ring, Split Hero Panel, Digital Split Blocks, Floating Glass, and non-blocking Bottom Bar) with distinct icons, timer displays, and backdrop blur levels, plus live interactive preview.
+* New: Set Auto (System/OS) as the default color mode, with Light Mode (White Template, 5 palettes) and Dark Mode (5 palettes including Dark Blue and Dark Orange).
+* New: Added cyclic audio alert loop option (N chimes followed by N silent beats continuously until dismissed).
+* New: Added support for flashing the outer browser tab title in same-origin iframe environments (such as WordPress Playground), pulsing visual attention indicator, and optional Desktop Browser Notifications.
+* New: Automatically preserves the user's current page (`redirect_to`) so logging back in from the session-expired screen returns them directly to where they left off.
+* New: Added optional "Popup-only logout without redirect" setting (disabled by default) with an explicit security warning that restricted pages may remain visible in the browser until refreshed.
+* New: Added an administrator-only Activity Log tab (`manage_options`) recording automatic, closed-tab, and manual logouts plus postponed sessions ("Stay Logged In"), with event filtering, clear-log action, and configurable row limit (default 200, up to 500).
+* Fix: Kept the site's original favicon unchanged when flashing the browser tab title alert.
+* Tested up to WordPress 7.2.
 
 = 1.1.3 =
 * Fix: Removed the `auth_cookie_expiration` override that caused active users in wp-admin to be logged out by WordPress core (`wp-auth-check`) 30 minutes after login.
