@@ -8,7 +8,7 @@
  * Light/Dark (default auto) e modalità opzionale senza redirect.
  *
  * @package WPInactivityLogoutPro
- * @version 1.1.4
+ * @version 1.1.5
  * @author  PeopleInside
  */
 
@@ -304,19 +304,78 @@
     return docs;
   }
 
+  // Marcatori del titolo lampeggiante: servono a riconoscere un titolo "di avviso"
+  // anche se lo stato in memoria si è perso (es. più istanze dello script in iframe annidati).
+  const TITLE_ALERT_PREFIX = '\u26A0\uFE0F ';
+  const TITLE_STORE_ATTR = 'data-wpinact-original-title';
+
+  function getTitleAlertLabel() {
+    return (config.strings && config.strings.tabAlertTitle)
+      ? config.strings.tabAlertTitle
+      : 'Session Expiring!';
+  }
+
+  function isAlertTitle(title) {
+    if (typeof title !== 'string' || title.indexOf(TITLE_ALERT_PREFIX) !== 0) return false;
+    const label = getTitleAlertLabel();
+    return title.length >= label.length && title.slice(-label.length) === label;
+  }
+
+  // Ricava il titolo originale partendo da un titolo di avviso (fallback estremo).
+  function stripAlertFromTitle(title) {
+    let t = title.slice(TITLE_ALERT_PREFIX.length);
+    t = t.replace(/^\[\d+:\d{2}\]\s/, '');
+    const label = getTitleAlertLabel();
+    if (t.slice(-label.length) === label) {
+      t = t.slice(0, t.length - label.length);
+    }
+    return t;
+  }
+
+  function readStoredTitle(doc) {
+    try {
+      const v = doc.documentElement.getAttribute(TITLE_STORE_ATTR);
+      return v === null ? null : v;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeStoredTitle(doc, title) {
+    try {
+      doc.documentElement.setAttribute(TITLE_STORE_ATTR, title);
+    } catch (e) {}
+  }
+
+  function clearStoredTitle(doc) {
+    try {
+      doc.documentElement.removeAttribute(TITLE_STORE_ATTR);
+    } catch (e) {}
+  }
+
+  // Titolo "vero" del documento: non è mai quello lampeggiante, anche se un'altra
+  // istanza dello script lo sta già modificando.
+  function captureOriginalTitle(doc) {
+    const current = doc.title || '';
+    const stored = readStoredTitle(doc);
+    if (isAlertTitle(current)) {
+      return stored !== null ? stored : stripAlertFromTitle(current);
+    }
+    writeStoredTitle(doc, current);
+    return current;
+  }
+
   function startTitleAlert() {
     if (!enableTitleAlert) return;
     stopTitleAlert();
 
     const docs = getAccessibleTitleDocuments();
     originalTitleDocs = docs.map(function (doc) {
-      return { doc: doc, title: doc.title || '' };
+      return { doc: doc, title: captureOriginalTitle(doc) };
     });
     titleAlertToggle = false;
 
-    const alertLabel = (config.strings && config.strings.tabAlertTitle)
-      ? config.strings.tabAlertTitle
-      : 'Session Expiring!';
+    const alertLabel = getTitleAlertLabel();
 
     function tickTitle() {
       if (!isModalVisible || isSessionExpiredState) {
@@ -325,10 +384,16 @@
       }
       titleAlertToggle = !titleAlertToggle;
       const timePart = currentFormattedRemaining ? ('[' + currentFormattedRemaining + '] ') : '';
-      const flashTitle = '\u26A0\uFE0F ' + timePart + alertLabel;
+      const flashTitle = TITLE_ALERT_PREFIX + timePart + alertLabel;
 
       originalTitleDocs.forEach(function (entry) {
         try {
+          const current = entry.doc.title || '';
+          // Se la pagina ha cambiato titolo nel frattempo, quello è il nuovo originale.
+          if (!isAlertTitle(current) && current !== entry.title) {
+            entry.title = current;
+            writeStoredTitle(entry.doc, current);
+          }
           entry.doc.title = titleAlertToggle ? flashTitle : entry.title;
         } catch (e) {}
       });
@@ -343,16 +408,32 @@
       clearInterval(titleAlertInterval);
       titleAlertInterval = null;
     }
-    if (originalTitleDocs.length > 0) {
-      originalTitleDocs.forEach(function (entry) {
-        try {
-          if (entry.title !== undefined) {
-            entry.doc.title = entry.title;
-          }
-        } catch (e) {}
-      });
-      originalTitleDocs = [];
-    }
+
+    const restored = [];
+    originalTitleDocs.forEach(function (entry) {
+      try {
+        if (entry.title !== undefined) {
+          entry.doc.title = entry.title;
+        }
+        restored.push(entry.doc);
+        clearStoredTitle(entry.doc);
+      } catch (e) {}
+    });
+    originalTitleDocs = [];
+
+    // Rete di sicurezza: se un documento accessibile mostra ancora il titolo di avviso
+    // (stato perso o altra istanza), ripristina il titolo originale salvato.
+    getAccessibleTitleDocuments().forEach(function (doc) {
+      try {
+        if (restored.indexOf(doc) !== -1) return;
+        const current = doc.title || '';
+        if (isAlertTitle(current)) {
+          const stored = readStoredTitle(doc);
+          doc.title = stored !== null ? stored : stripAlertFromTitle(current);
+          clearStoredTitle(doc);
+        }
+      } catch (e) {}
+    });
   }
 
   function resolveEffectiveColorMode() {
@@ -713,12 +794,13 @@
   }
 
   function hideWarningModal() {
+    // Il titolo va sempre ripristinato, anche se il modal risulta già chiuso.
+    stopTitleAlert();
     if (!isModalVisible || isSessionExpiredState) return;
     isModalVisible = false;
     currentFormattedRemaining = '';
 
     stopAudioAlertSequence();
-    stopTitleAlert();
     closeDesktopNotification();
 
     if (countdownInterval) {
@@ -790,6 +872,7 @@
 
   function onStayLoggedIn() {
     hideWarningModal();
+    stopTitleAlert();
     hasUnsyncedActivity = true;
     resetTimers(true);
     sendKeepAliveToServer(true, 'stay_logged_in');
@@ -865,6 +948,10 @@
   }
 
   function checkActivityState() {
+    // Sicurezza: nessun avviso nel titolo se il modal non è più visibile.
+    if (!isModalVisible) {
+      stopTitleAlert();
+    }
     if (isLoggingOut || isSessionExpiredState) return;
 
     const now = Date.now();
