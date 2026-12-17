@@ -4,7 +4,7 @@ Tags: logout, inactivity, security, session, closed tab, inactivity logout, auto
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.1.4
+Stable tag: 1.1.5
 License: MIT License
 License URI: https://github.com/PeopleInside/wp-inactivity-logout-pro/blob/main/LICENSE
 Plugin URI: https://github.com/PeopleInside/wp-inactivity-logout-pro
@@ -52,6 +52,9 @@ This software is provided "AS IS", without any warranty. While it has been teste
 You use this software entirely at your own risk. The authors and contributors are not liable for any damages, data loss, or unexpected behavior resulting from its use, modification, or distribution. Always review and test the code independently before deploying it in critical or production environments.
 
 == Changelog ==
+
+= 1.1.5 =
+* Fix: The browser tab title now always returns to the original page title after choosing "Stay logged in" (and in every other case that closes the warning popup, including activity from other tabs or frames), instead of staying stuck on the expiry alert.
 
 = 1.1.4 =
 * New: Added 8 distinct popup & banner designs (Classic Card, Modern Banner, Minimal Clean, Radial Neon Ring, Split Hero Panel, Digital Split Blocks, Floating Glass, and non-blocking Bottom Bar) with distinct icons, timer displays, and backdrop blur levels, plus live interactive preview.
