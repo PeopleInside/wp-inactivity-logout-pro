@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/PeopleInside/wp-inactivity-logout-pro/blob/main/LICENSE)
 [![WordPress](https://img.shields.io/badge/WordPress-Tested%20up%20to%207.2-21759b.svg)](https://wordpress.org/)
-[![PHP Version](https://img.shields.io/badge/PHP-8.0%2B-8892bf.svg)](http://php.net/)
+[![PHP Version](https://img.shields.io/badge/PHP-8.3%2B-8892bf.svg)](http://php.net/)
 [![GitHub Stars](https://img.shields.io/github/stars/PeopleInside/wp-inactivity-logout-pro.svg?style=social&label=Star)](https://github.com/PeopleInside/wp-inactivity-logout-pro/stargazers)
 
 Automatic inactivity logout with server-side closed-tab protection, customizable countdown warning popup, and full bilingual support (IT/EN).
@@ -31,8 +31,10 @@ Unlike traditional plugins that only work via JavaScript while the browser tab i
 - **Closed-Tab Protection**: Total security if the user closes the window and leaves the PC unattended.
 - **Fluid Tab Navigation**: 100% working admin tabs with integrated native JavaScript.
 - **Automatic Bilingual**: If WordPress is in English, the plugin and messages are in English; if in Italian, they are in Italian.
-- **PHP 8.5 Ready**: 100% compatible with PHP 8.0, 8.1, 8.2, 8.3, 8.4, and 8.5.
-- **Zero Vulnerabilities**: Cryptographic nonces, strict sanitization, `manage_options` permission checks, and secure native logout via `wp_logout()`.
+- **PHP 8.3+ / 8.5 Ready**: requires PHP 8.3 or newer, compatible with PHP 8.3, 8.4 and 8.5.
+- **Security Hardened**: Cryptographic nonces, strict sanitization, `manage_options` permission checks, per-session inactivity tracking, and secure native logout via `wp_logout()`.
+- **Privacy Controls**: log retention with automatic purge, IP anonymization, WordPress export/erase personal data tools, clean uninstall.
+- **Conflict Detection**: warns when other plugins/code manage idle logout, sessions or the login cookie lifetime.
 - **Automatic Updates**: The plugin automatically checks for new releases on GitHub and allows you to update directly from your WordPress dashboard.
 
 ## 📦 Installation

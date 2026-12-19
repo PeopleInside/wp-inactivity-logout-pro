@@ -8,7 +8,7 @@
  * Light/Dark (default auto) e modalità opzionale senza redirect.
  *
  * @package WPInactivityLogoutPro
- * @version 1.1.5
+ * @version 1.1.6
  * @author  PeopleInside
  */
 
@@ -77,7 +77,7 @@
             handleRemoteActivity(event.data.timestamp);
           }
         } else if (event.data.type === 'LOGOUT_NOW') {
-          performLogout(true);
+          performLogout(true, event.data.reason);
         }
       };
     } catch (e) {
@@ -620,7 +620,7 @@
 
     document.getElementById('wpinact-btn-stay').addEventListener('click', function () {
       if (isSessionExpiredState) {
-        window.location.href = resolveSafeLoginUrl(lastKnownRedirectUrl);
+        window.location.href = resolveSafeLoginUrl(config.loginAgainUrl || lastKnownRedirectUrl);
       } else {
         onStayLoggedIn();
       }
@@ -653,6 +653,10 @@
 
   function showWarningModal() {
     if (isModalVisible || !enableWarning || isLoggingOut || isSessionExpiredState) return;
+    // Allinea il server all'ultima attività reale prima del conto alla rovescia (evita scadenze server anticipate).
+    if (hasUnsyncedActivity) {
+      sendKeepAliveToServer(true);
+    }
     isModalVisible = true;
 
     const overlay = createModalDOM();
@@ -763,9 +767,12 @@
     }
 
     const strings = config.strings || {};
-    const noticeText = status === 'closed_tab_expired'
-      ? (strings.closedTabNotice || strings.loggedoutNotice || '')
-      : (strings.loggedoutNotice || '');
+    let noticeText = strings.loggedoutNotice || '';
+    if (status === 'closed_tab_expired') {
+      noticeText = strings.closedTabNotice || strings.loggedoutNotice || '';
+    } else if (status === 'manual_logout') {
+      noticeText = strings.loggedoutManualNotice || strings.loggedoutNotice || '';
+    }
 
     document.getElementById('wpinact-modal-title').textContent = strings.loggedoutPopupTitle || 'Session Expired';
     document.getElementById('wpinact-modal-message').textContent = noticeText;
@@ -884,7 +891,7 @@
 
   function onLogoutClick() {
     if (broadcastChannel) {
-      broadcastChannel.postMessage({ type: 'LOGOUT_NOW' });
+      broadcastChannel.postMessage({ type: 'LOGOUT_NOW', reason: 'manual_button' });
     }
     try {
       localStorage.setItem('wpinact_logout_trigger', String(Date.now()));
@@ -906,7 +913,7 @@
 
     if (!fromRemote && broadcastChannel) {
       try {
-        broadcastChannel.postMessage({ type: 'LOGOUT_NOW' });
+        broadcastChannel.postMessage({ type: 'LOGOUT_NOW', reason: reason });
       } catch (e) {}
     }
 
@@ -932,7 +939,7 @@
         const targetRedirect = data.redirect || fallbackUrl;
 
         if (disableLogoutRedirect || data.no_redirect) {
-          showLoggedOutModal('inactivity_logout', targetRedirect);
+          showLoggedOutModal(reason === 'manual_button' ? 'manual_logout' : 'inactivity_logout', targetRedirect);
           return;
         }
 
@@ -940,7 +947,7 @@
       })
       .catch(function () {
         if (disableLogoutRedirect) {
-          showLoggedOutModal('inactivity_logout', fallbackUrl);
+          showLoggedOutModal(reason === 'manual_button' ? 'manual_logout' : 'inactivity_logout', fallbackUrl);
         } else {
           window.location.href = config.logoutUrl || fallbackUrl;
         }
@@ -1096,6 +1103,13 @@
   }
 
   if (config.showLoggedOutImmediately) {
+    try {
+      const cleanUrl = new URL(window.location.href);
+      if (cleanUrl.searchParams.has('wpinact_status')) {
+        cleanUrl.searchParams.delete('wpinact_status');
+        window.history.replaceState(null, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+      }
+    } catch (e) {}
     showLoggedOutModal(config.loggedOutStatus || 'closed_tab_expired', config.loginRedirectUrl || '');
     return;
   }

@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class ServerSessionGuard {
 
-    const META_KEY_LAST_ACTIVITY = '_wpinact_last_activity';
+    const META_KEY_LAST_ACTIVITY = '_wpinact_last_activity'; // legacy (solo migrazione)
     const THROTTLE_SECONDS       = 60; // Aggiorna il timestamp nel DB max 1 volta ogni 60s
 
     private bool $show_frontend_expired_popup = false;
@@ -28,12 +28,12 @@ class ServerSessionGuard {
         // Avviso personalizzato sulla schermata wp-login.php
         add_filter( 'login_message', [ $this, 'render_login_inactivity_notice' ] );
 
-        // Registra il login iniziale
-        add_action( 'wp_login', [ $this, 'on_user_login' ], 10, 2 );
+        // Registra il timestamp iniziale sul NUOVO token di sessione (per-sessione, non per-utente)
+        add_action( 'set_logged_in_cookie', [ $this, 'on_logged_in_cookie' ], 10, 6 );
 
         // Compatibilità con User Switching: aggiorna il timestamp all'avvio e al ritorno dallo switch
-        add_action( 'switch_to_user', [ $this, 'on_user_switch' ], 10, 2 );
-        add_action( 'switch_back_user', [ $this, 'on_user_switch' ], 10, 2 );
+        add_action( 'switch_to_user', [ $this, 'on_user_switch' ], 10, 4 );
+        add_action( 'switch_back_user', [ $this, 'on_user_switch' ], 10, 4 );
     }
 
     /**
@@ -41,6 +41,18 @@ class ServerSessionGuard {
      * carica il popup di notifica anche se l'utente è appena stato disconnesso.
      */
     public function maybe_enqueue_frontend_expired_popup() {
+        // Utente appena disconnesso e rimandato a home/URL personalizzato: mostra il motivo.
+        if ( ! $this->show_frontend_expired_popup && ! is_user_logged_in() ) {
+            $status = self::get_request_status();
+            if ( '' !== $status ) {
+                Core::enqueue_tracker_assets( [
+                    'showLoggedOutImmediately' => true,
+                    'loggedOutStatus'          => $status,
+                ] );
+            }
+            return;
+        }
+
         if ( ! $this->show_frontend_expired_popup ) {
             return;
         }
@@ -52,35 +64,33 @@ class ServerSessionGuard {
     }
 
     /**
-     * Quando un utente accede, registra il timestamp iniziale.
+     * Stato di logout valido letto dalla query string (allowlist).
      */
-    public function on_user_login( $user_login = '', $user = null ) {
-        if ( is_object( $user ) && isset( $user->ID ) ) {
-            update_user_meta( (int) $user->ID, self::META_KEY_LAST_ACTIVITY, time() );
-        } elseif ( function_exists( 'get_current_user_id' ) ) {
-            $uid = (int) get_current_user_id();
-            if ( $uid > 0 ) {
-                update_user_meta( $uid, self::META_KEY_LAST_ACTIVITY, time() );
-            }
+    public static function get_request_status(): string {
+        $status = isset( $_GET['wpinact_status'] ) && is_string( $_GET['wpinact_status'] )
+            ? sanitize_key( wp_unslash( $_GET['wpinact_status'] ) )
+            : '';
+        return in_array( $status, [ 'closed_tab_expired', 'inactivity_logout' ], true ) ? $status : '';
+    }
+
+    /**
+     * Al login WordPress crea un nuovo token: lo marchiamo con l'attività iniziale.
+     */
+    public function on_logged_in_cookie( $cookie = '', $expire = 0, $expiration = 0, $user_id = 0, $scheme = '', $token = '' ) {
+        if ( (int) $user_id > 0 && is_string( $token ) && '' !== $token ) {
+            SessionStore::touch( (int) $user_id, $token );
         }
     }
 
     /**
-     * Aggiorna il timestamp di attività durante il cambio utente (compatibilità con User Switching).
-     *
-     * @param int|string $new_user_id ID del nuovo utente a cui si passa o si ritorna.
-     * @param int|string $old_user_id ID dell'utente precedente da cui si proviene.
+     * Compatibilità con User Switching: marca le sessioni coinvolte.
      */
-    public function on_user_switch( $new_user_id = 0, $old_user_id = 0 ) {
-        $now     = time();
-        $new_uid = (int) $new_user_id;
-        $old_uid = (int) $old_user_id;
-
-        if ( $new_uid > 0 ) {
-            update_user_meta( $new_uid, self::META_KEY_LAST_ACTIVITY, $now );
+    public function on_user_switch( $new_user_id = 0, $old_user_id = 0, $new_token = '', $old_token = '' ) {
+        if ( (int) $new_user_id > 0 && is_string( $new_token ) && '' !== $new_token ) {
+            SessionStore::touch( (int) $new_user_id, $new_token );
         }
-        if ( $old_uid > 0 ) {
-            update_user_meta( $old_uid, self::META_KEY_LAST_ACTIVITY, $now );
+        if ( (int) $old_user_id > 0 && is_string( $old_token ) && '' !== $old_token ) {
+            SessionStore::touch( (int) $old_user_id, $old_token );
         }
     }
 
@@ -124,12 +134,11 @@ class ServerSessionGuard {
         }
 
         // Rispetta l'ambito configurato per le richieste di pagina normali (mantenendo sempre attivi keepalive e heartbeat)
-        $area = $options['enforce_area'] ?? 'all';
+        $area        = $options['enforce_area'] ?? 'all';
+        $is_rest_req = ( defined( 'REST_REQUEST' ) && REST_REQUEST )
+            || ( isset( $_SERVER['REQUEST_URI'] ) && false !== strpos( (string) $_SERVER['REQUEST_URI'], '/wp-json/' ) )
+            || isset( $_GET['rest_route'] );
         if ( ! $is_ajax ) {
-            $is_rest_req = ( defined( 'REST_REQUEST' ) && REST_REQUEST )
-                || ( isset( $_SERVER['REQUEST_URI'] ) && false !== strpos( (string) $_SERVER['REQUEST_URI'], '/wp-json/' ) )
-                || isset( $_GET['rest_route'] );
-
             if ( ! $is_rest_req ) {
                 if ( 'admin_only' === $area && ! is_admin() ) {
                     return;
@@ -147,12 +156,15 @@ class ServerSessionGuard {
         }
 
         $timeout_seconds = max( 60, (int) ( ( $options['timeout_minutes'] ?? 30 ) * 60 ) );
-        $last_activity   = (int) get_user_meta( $user_id, self::META_KEY_LAST_ACTIVITY, true );
+        $last_activity   = SessionStore::get_last_activity( $user_id );
+        if ( '' === SessionStore::current_token() ) {
+            return; // Nessun token di sessione leggibile (cookie non standard): non intervenire.
+        }
         $current_time    = time();
 
         // Se l'utente non ha ancora un timestamp di attività registrato, inizializzalo adesso
         if ( $last_activity <= 0 ) {
-            update_user_meta( $user_id, self::META_KEY_LAST_ACTIVITY, $current_time );
+            SessionStore::touch( $user_id, '', $current_time );
             return;
         }
 
@@ -228,15 +240,18 @@ class ServerSessionGuard {
             exit;
         }
 
-        // Il background WordPress Heartbeat NON deve mascherare l'inattività reale dell'utente:
-        // solo richieste reali (o wpinact_keepalive inviato su attività client reale) aggiornano il timestamp.
-        if ( $is_ajax && 'heartbeat' === $ajax_action ) {
+        // Solo le vere navigazioni di pagina aggiornano il timestamp lato server. AJAX (heartbeat e polling di altri
+        // plugin) e REST non contano: l'attività reale dell'utente arriva dal keepalive del client (wpinact_keepalive).
+        if ( $is_ajax || $is_rest_req ) {
+            return;
+        }
+        if ( ! apply_filters( 'wpinact_request_counts_as_activity', true, $user_id ) ) {
             return;
         }
 
         // Throttling di scrittura DB: aggiorna il timestamp solo dopo 60 secondi
         if ( $elapsed >= self::THROTTLE_SECONDS ) {
-            update_user_meta( $user_id, self::META_KEY_LAST_ACTIVITY, $current_time );
+            SessionStore::touch( $user_id, '', $current_time );
         }
     }
 
@@ -259,10 +274,6 @@ class ServerSessionGuard {
                 wp_set_current_user( 0 );
             }
         }
-
-        if ( $user_id > 0 ) {
-            delete_user_meta( (int) $user_id, self::META_KEY_LAST_ACTIVITY );
-        }
     }
 
     /**
@@ -277,8 +288,8 @@ class ServerSessionGuard {
      * Mostra l'avviso sulla schermata di login quando l'utente viene reindirizzato.
      */
     public function render_login_inactivity_notice( $message = '' ) {
-        $status = $_GET['wpinact_status'] ?? '';
-        if ( ! in_array( $status, [ 'closed_tab_expired', 'inactivity_logout' ], true ) ) {
+        $status = self::get_request_status();
+        if ( '' === $status ) {
             return (string) $message;
         }
 

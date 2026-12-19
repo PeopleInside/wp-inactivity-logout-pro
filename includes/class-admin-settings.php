@@ -166,6 +166,18 @@ class AdminSettings {
         $log_max = isset( $input['log_max_entries'] ) ? absint( $input['log_max_entries'] ) : 200;
         $clean['log_max_entries'] = max( 10, min( 500, $log_max ) );
 
+        $ret_days = isset( $input['log_retention_days'] ) ? absint( $input['log_retention_days'] ) : (int) ( $existing['log_retention_days'] ?? 30 );
+        $clean['log_retention_days'] = max( 0, min( 365, $ret_days ) );
+
+        $raw_ip_mode = sanitize_key( $input['log_ip_mode'] ?? ( $existing['log_ip_mode'] ?? 'anonymized' ) );
+        $clean['log_ip_mode'] = in_array( $raw_ip_mode, [ 'anonymized', 'full', 'none' ], true ) ? $raw_ip_mode : 'anonymized';
+
+        $raw_ip_src = sanitize_key( $input['log_ip_source'] ?? ( $existing['log_ip_source'] ?? 'remote_addr' ) );
+        $clean['log_ip_source'] = in_array( $raw_ip_src, [ 'remote_addr', 'cloudflare', 'x_forwarded_for' ], true ) ? $raw_ip_src : 'remote_addr';
+
+        $clean['log_strip_query']          = ! empty( $input['log_strip_query'] );
+        $clean['delete_data_on_uninstall'] = ! empty( $input['delete_data_on_uninstall'] );
+
         $valid_presets = [ 'soft_chime', 'warm_bell', 'gentle_marimba', 'calm_droplet', 'classic_chime' ];
         $raw_preset    = sanitize_key( $input['audio_sound_preset'] ?? 'soft_chime' );
         $clean['audio_sound_preset'] = in_array( $raw_preset, $valid_presets, true ) ? $raw_preset : 'soft_chime';
@@ -228,6 +240,12 @@ class AdminSettings {
                 'btn_login_again'       => sanitize_text_field( $source['btn_login_again'] ?? '' ),
                 'btn_close_popup'       => sanitize_text_field( $source['btn_close_popup'] ?? '' ),
             ];
+        }
+
+        // Applica subito la politica privacy ai log già memorizzati (IP e retention).
+        if ( class_exists( __NAMESPACE__ . '\\ActivityLogger' ) ) {
+            ActivityLogger::apply_ip_policy( $clean['log_ip_mode'] );
+            ActivityLogger::purge_expired( $clean );
         }
 
         return $clean;
@@ -915,6 +933,51 @@ class AdminSettings {
                             <td>
                                 <input type="number" id="log_max_entries" name="wpinact_settings[log_max_entries]" value="<?php echo esc_attr( (string) $log_max_val ); ?>" min="10" max="500" step="10" class="small-text" />
                                 <span><?php echo $is_it ? 'righe (es. 100, 200 o 300 — massimo 500)' : 'rows (e.g. 100, 200, or 300 — max 500)'; ?></span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row"><label for="log_retention_days"><?php echo $is_it ? 'Conservazione log' : 'Log retention'; ?></label></th>
+                            <td>
+                                <input type="number" id="log_retention_days" name="wpinact_settings[log_retention_days]" value="<?php echo esc_attr( (string) (int) ( $settings['log_retention_days'] ?? 30 ) ); ?>" min="0" max="365" class="small-text" />
+                                <span><?php echo $is_it ? 'giorni (0 = nessun limite di tempo, vale solo il numero massimo di righe). Le righe più vecchie vengono eliminate automaticamente ogni giorno.' : 'days (0 = no time limit, only the maximum rows apply). Older rows are deleted automatically every day.'; ?></span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row"><label for="log_ip_mode"><?php echo $is_it ? 'Indirizzo IP nel log' : 'IP address in log'; ?></label></th>
+                            <td>
+                                <?php $ip_mode = (string) ( $settings['log_ip_mode'] ?? 'anonymized' ); ?>
+                                <select id="log_ip_mode" name="wpinact_settings[log_ip_mode]">
+                                    <option value="anonymized" <?php selected( $ip_mode, 'anonymized' ); ?>><?php echo $is_it ? 'Anonimizzato (consigliato)' : 'Anonymized (recommended)'; ?></option>
+                                    <option value="full" <?php selected( $ip_mode, 'full' ); ?>><?php echo $is_it ? 'Completo' : 'Full'; ?></option>
+                                    <option value="none" <?php selected( $ip_mode, 'none' ); ?>><?php echo $is_it ? 'Non salvare' : 'Do not store'; ?></option>
+                                </select>
+                                <p class="description"><?php echo $is_it ? 'Cambiando questa opzione verso un livello più restrittivo, gli IP già salvati vengono anonimizzati o rimossi subito.' : 'Switching to a stricter level immediately anonymizes or removes the IPs already stored.'; ?></p>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row"><label for="log_ip_source"><?php echo $is_it ? 'Origine dell’IP' : 'IP source'; ?></label></th>
+                            <td>
+                                <?php $ip_src = (string) ( $settings['log_ip_source'] ?? 'remote_addr' ); ?>
+                                <select id="log_ip_source" name="wpinact_settings[log_ip_source]">
+                                    <option value="remote_addr" <?php selected( $ip_src, 'remote_addr' ); ?>>REMOTE_ADDR (<?php echo $is_it ? 'predefinito, sicuro' : 'default, safe'; ?>)</option>
+                                    <option value="cloudflare" <?php selected( $ip_src, 'cloudflare' ); ?>>Cloudflare (CF-Connecting-IP)</option>
+                                    <option value="x_forwarded_for" <?php selected( $ip_src, 'x_forwarded_for' ); ?>>X-Forwarded-For (<?php echo $is_it ? 'ultimo valore' : 'last value'; ?>)</option>
+                                </select>
+                                <p class="description"><?php echo $is_it ? 'Cambiala solo se il sito è dietro proxy/CDN fidato: gli header possono essere falsificati se il server è raggiungibile direttamente.' : 'Change it only if the site is behind a trusted proxy/CDN: headers can be forged if the server is directly reachable.'; ?></p>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row"><?php echo $is_it ? 'Privacy e dati' : 'Privacy &amp; data'; ?></th>
+                            <td>
+                                <label for="log_strip_query">
+                                    <input type="checkbox" id="log_strip_query" name="wpinact_settings[log_strip_query]" value="1" <?php checked( ! empty( $settings['log_strip_query'] ) ); ?> />
+                                    <?php echo $is_it ? 'Non salvare i parametri dopo “?” negli URL delle pagine (possono contenere dati personali)' : 'Do not store URL parameters after “?” (they may contain personal data)'; ?>
+                                </label><br />
+                                <label for="delete_data_on_uninstall">
+                                    <input type="checkbox" id="delete_data_on_uninstall" name="wpinact_settings[delete_data_on_uninstall]" value="1" <?php checked( ! empty( $settings['delete_data_on_uninstall'] ) ); ?> />
+                                    <?php echo $is_it ? 'Elimina impostazioni e log quando il plugin viene disinstallato' : 'Delete settings and logs when the plugin is uninstalled'; ?>
+                                </label>
+                                <p class="description"><?php echo $is_it ? 'Il plugin aggiunge testo alla Privacy Policy di WordPress e supporta Esporta/Cancella dati personali (Strumenti → Privacy).' : 'The plugin adds text to the WordPress Privacy Policy guide and supports Export/Erase Personal Data (Tools → Privacy).'; ?></p>
                             </td>
                         </tr>
                     </table>

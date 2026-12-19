@@ -14,6 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Updater {
 
 	private static ?Updater $instance = null;
+	private string $last_asset_sha256 = '';
 
 	const GITHUB_REPO = 'PeopleInside/wp-inactivity-logout-pro';
 	const GITHUB_API_URL = 'https://api.github.com/repos/' . self::GITHUB_REPO . '/releases/latest';
@@ -50,12 +51,16 @@ class Updater {
 	 * Il fix è scoped esclusivamente alla directory dei plugin per massima sicurezza.
 	 */
 	private function ensure_filesystem_initialized() {
-		add_filter( 'filesystem_method', function( $method, $args, $context ) {
-			if ( defined( 'WP_PLUGIN_DIR' ) && is_string( $context ) && strpos( $context, WP_PLUGIN_DIR ) === 0 ) {
-				return 'direct';
-			}
-			return $method;
-		}, 10, 3 );
+		// Solo in cron/WP-CLI e solo se l'amministratore non ha fissato FS_METHOD: non tocca gli aggiornamenti
+		// manuali né quelli degli altri plugin eseguiti dalla bacheca.
+		if ( ( wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) && ! defined( 'FS_METHOD' ) ) {
+			add_filter( 'filesystem_method', function( $method, $args, $context ) {
+				if ( defined( 'WP_PLUGIN_DIR' ) && is_string( $context ) && strpos( $context, WP_PLUGIN_DIR ) === 0 ) {
+					return 'direct';
+				}
+				return $method;
+			}, 10, 3 );
+		}
 
 		if ( wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
 			global $wp_filesystem;
@@ -100,7 +105,7 @@ class Updater {
 				'timeout' => 8,
 				'headers' => array(
 					'Accept'     => 'application/vnd.github+json',
-					'User-Agent' => 'WPInactivityLogoutPro/' . WPINACT_VERSION . '; ' . home_url( '/' ),
+					'User-Agent' => 'WPInactivityLogoutPro/' . WPINACT_VERSION,
 				),
 			)
 		);
@@ -132,6 +137,7 @@ class Updater {
 			return $this->remember_failure( new \WP_Error( 'wpilp_github_invalid_version', __( 'Numero di versione della release non valido.', 'wp-inactivity-logout-pro' ) ) );
 		}
 
+		$this->last_asset_sha256 = '';
 		$package_url = $this->resolve_package_url( $body );
 		if ( is_wp_error( $package_url ) ) {
 			return $this->remember_failure( $package_url );
@@ -140,6 +146,7 @@ class Updater {
 		$result = array(
 			'version'     => $version,
 			'package_url' => $package_url,
+			'sha256'      => $this->last_asset_sha256,
 			'html_url'    => isset( $body['html_url'] ) ? esc_url_raw( (string) $body['html_url'] ) : 'https://github.com/' . self::GITHUB_REPO . '/releases',
 			'body'        => isset( $body['body'] ) ? (string) $body['body'] : '',
 		);
@@ -166,6 +173,10 @@ class Updater {
 			}
 			$url = (string) $asset['browser_download_url'];
 			if ( $this->is_trusted_github_url( $url ) ) {
+				$this->last_asset_sha256 = '';
+				if ( ! empty( $asset['digest'] ) && preg_match( '/^sha256:([a-f0-9]{64})$/i', (string) $asset['digest'], $m ) ) {
+					$this->last_asset_sha256 = strtolower( $m[1] );
+				}
 				return esc_url_raw( $url );
 			}
 		}
@@ -183,22 +194,30 @@ class Updater {
 	 * e senza di esso il download viene bloccato silenziosamente.
 	 */
 private function is_trusted_github_url( string $url ): bool {
-    $parts = wp_parse_url( $url );
-    if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
-        return false;
-    }
-    if ( 'https' !== $parts['scheme'] ) {
-        return false;
-    }
-    $host = strtolower( $parts['host'] );
-    return in_array( $host, array(
-        'github.com',
-        'api.github.com',
-        'codeload.github.com',
-        'objects.githubusercontent.com',
-        'github-releases.githubusercontent.com'
-    ), true );
-}
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+			return false;
+		}
+		if ( 'https' !== $parts['scheme'] ) {
+			return false;
+		}
+		$host = strtolower( $parts['host'] );
+		$path = strtolower( isset( $parts['path'] ) ? (string) $parts['path'] : '' );
+		$repo = strtolower( self::GITHUB_REPO );
+
+		// Host che servono direttamente repository/release: il percorso deve appartenere a QUESTO repository.
+		$repo_prefixes = array(
+			'github.com'          => '/' . $repo . '/',
+			'api.github.com'      => '/repos/' . $repo . '/',
+			'codeload.github.com' => '/' . $repo . '/',
+		);
+		if ( isset( $repo_prefixes[ $host ] ) ) {
+			return 0 === strpos( $path, $repo_prefixes[ $host ] ) && false === strpos( $path, '..' );
+		}
+
+		// CDN degli asset delle release (URL firmati, il percorso non contiene il repository).
+		return in_array( $host, array( 'objects.githubusercontent.com', 'github-releases.githubusercontent.com' ), true );
+	}
 
 	public function inject_update_info( $transient ) {
 		if ( ! is_object( $transient ) ) {
@@ -297,6 +316,25 @@ private function is_trusted_github_url( string $url ): bool {
 				'wpilp_untrusted_package_host',
 				__( 'Il pacchetto di aggiornamento non proviene da un host GitHub attendibile: download bloccato.', 'wp-inactivity-logout-pro' )
 			);
+		}
+
+		// Verifica d'integrità SHA-256 (se GitHub la pubblica per l'asset): scarichiamo noi il pacchetto e lo
+		// restituiamo a WordPress solo se l'hash coincide. Senza digest il flusso nativo resta invariato.
+		$release = get_transient( self::CACHE_KEY );
+		$sha256  = ( is_array( $release ) && ! empty( $release['sha256'] ) && ( $release['package_url'] ?? '' ) === (string) $package ) ? (string) $release['sha256'] : '';
+		if ( '' !== $sha256 ) {
+			if ( ! function_exists( 'download_url' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/file.php';
+			}
+			$tmp = download_url( (string) $package, 300 );
+			if ( is_wp_error( $tmp ) ) {
+				return $tmp;
+			}
+			if ( ! hash_equals( $sha256, (string) hash_file( 'sha256', $tmp ) ) ) {
+				@unlink( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+				return new \WP_Error( 'wpilp_bad_checksum', __( 'Checksum SHA-256 del pacchetto non valido: aggiornamento bloccato.', 'wp-inactivity-logout-pro' ) );
+			}
+			return $tmp;
 		}
 
 		return $reply;
