@@ -3,8 +3,8 @@ Contributors: PeopleInside
 Tags: logout, inactivity, security, session, closed tab, inactivity logout, auto logout
 Requires at least: 6.0
 Tested up to: 7.2
-Requires PHP: 8.0
-Stable tag: 1.1.5
+Requires PHP: 8.3
+Stable tag: 1.1.6
 License: MIT License
 License URI: https://github.com/PeopleInside/wp-inactivity-logout-pro/blob/main/LICENSE
 Plugin URI: https://github.com/PeopleInside/wp-inactivity-logout-pro
@@ -34,8 +34,8 @@ Unlike traditional plugins that only work via JavaScript while the browser tab i
 * **Closed-Tab Protection**: Total security if the user closes the window and leaves the PC unattended.
 * **Fluid Tab Navigation**: 100% working admin tabs with integrated native JavaScript.
 * **Automatic Bilingual**: If WordPress is in English, the plugin and messages are in English; if in Italian, they are in Italian.
-* **PHP 8.5 Ready**: 100% compatible with PHP 8.0, 8.1, 8.2, 8.3, 8.4, and 8.5.
-* **Zero Vulnerabilities**: Cryptographic nonces, strict sanitization, `manage_options` permission checks, and secure native logout via `wp_logout()`.
+* **PHP 8.3+ / 8.5 Ready**: requires PHP 8.3 or newer, compatible with PHP 8.3, 8.4 and 8.5.
+* **Security Hardened**: Cryptographic nonces, strict sanitization, `manage_options` permission checks, per-session inactivity tracking, and secure native logout via `wp_logout()`.
 * **Automatic Updates**: Receive updates directly from your WordPress dashboard when a new release is published on GitHub.
 
 == Installation ==
@@ -51,7 +51,27 @@ This software is provided "AS IS", without any warranty. While it has been teste
 
 You use this software entirely at your own risk. The authors and contributors are not liable for any damages, data loss, or unexpected behavior resulting from its use, modification, or distribution. Always review and test the code independently before deploying it in critical or production environments.
 
+== Privacy ==
+
+The activity log (optional) stores date/time, event, username, role, page URL and, depending on your settings, an anonymized/full/no IP address. Rows are deleted automatically after the configured retention (default 30 days). The plugin registers WordPress personal-data export/erase tools and a Privacy Policy suggestion, and removes its data on uninstall (configurable).
+
 == Changelog ==
+
+= 1.1.6 =
+* Change: minimum required PHP version is now 8.3. Tested up to WordPress 7.2.
+* Security: the last-activity timestamp is now stored per login session (inside the native session token) instead of per user, so each device expires independently and an active device can no longer keep another (or a stolen) session alive.
+* Security: only real page navigations refresh the server-side timer; AJAX/REST polling from other plugins no longer keeps an idle session alive (filter `wpinact_request_counts_as_activity`).
+* Security: activity-log anti-flooding (rate limit per user/event) and the "Stay logged in" log entry is limited to targeted roles.
+* Security: updater hardened - `Update URI` header, download URLs pinned to this repository, optional SHA-256 verification when GitHub publishes the asset digest, site URL no longer sent in the User-Agent, filesystem override limited to cron/WP-CLI.
+* New: log privacy settings - retention in days with daily automatic purge, IP anonymized/full/none (applied to existing rows too), IP source (REMOTE_ADDR / Cloudflare / X-Forwarded-For), strip URL query strings.
+* New: WordPress Privacy tools integration (policy text, personal data export and erase) and `uninstall.php` cleanup (optional).
+* New: conflict detector - warns administrators when other plugins/code manage logout-on-idle, sessions, or the login cookie lifetime (`auth_cookie_expiration`, `session_token_manager`).
+* Fix: logout reason is now shown also with "Home page" and "Custom URL" redirects (popup on the destination page, `wpinact_status` added to custom URLs).
+* Fix: manual "Log Out Now" no longer shows the "logged out due to inactivity" message.
+* Fix: custom popup texts with apostrophes or `&` were displayed double-escaped.
+* Fix: "Log In Again" always opens the WordPress login screen (it ignored custom external URLs).
+* Fix: the countdown now syncs the server before showing the warning (avoids early server-side expiry with very short timeouts).
+* Fix: already logged-out tabs get a clean response to the logout request; `customer` role added to the default targeted roles for new installs.
 
 = 1.1.5 =
 * Fix: The browser tab title now always returns to the original page title after choosing "Stay logged in" (and in every other case that closes the warning popup, including activity from other tabs or frames), instead of staying stuck on the expiry alert.

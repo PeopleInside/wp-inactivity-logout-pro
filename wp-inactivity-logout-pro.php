@@ -3,9 +3,10 @@
  * Plugin Name: WP Inactivity Logout Pro
  * Plugin URI: https://github.com/PeopleInside/wp-inactivity-logout-pro
  * Description: Automatic inactivity logout with closed-tab server-side protection, customizable countdown warning popup, and full bilingual support (IT/EN).
- * Version: 1.1.5
+ * Version: 1.1.6
  * Requires at least: 6.0
- * Requires PHP: 8.0
+ * Requires PHP: 8.3
+ * Update URI: https://github.com/PeopleInside/wp-inactivity-logout-pro
  * Author: PeopleInside
  * Author URI: https://github.com/PeopleInside
  * License: MIT License
@@ -21,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Costanti principali del plugin
-define( 'WPINACT_VERSION', '1.1.5' );
+define( 'WPINACT_VERSION', '1.1.6' );
 define( 'WPINACT_PLUGIN_FILE', __FILE__ );
 define( 'WPINACT_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WPINACT_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -30,7 +31,10 @@ define( 'WPINACT_TEXTDOMAIN', 'wp-inactivity-logout-pro' );
 // Inclusione sicura dei moduli
 $wpinact_includes = [
 	WPINACT_PLUGIN_DIR . 'includes/class-inactivity-core.php',
+	WPINACT_PLUGIN_DIR . 'includes/class-session-store.php',
 	WPINACT_PLUGIN_DIR . 'includes/class-activity-logger.php',
+	WPINACT_PLUGIN_DIR . 'includes/class-maintenance.php',
+	WPINACT_PLUGIN_DIR . 'includes/class-compat-checker.php',
 	WPINACT_PLUGIN_DIR . 'includes/class-server-session-guard.php',
 	WPINACT_PLUGIN_DIR . 'includes/class-admin-settings.php',
 	WPINACT_PLUGIN_DIR . 'includes/class-ajax-handler.php',
@@ -50,6 +54,12 @@ function run_plugin() {
 	if ( class_exists( __NAMESPACE__ . '\Core' ) ) {
 		$core = new Core();
 		$core->init();
+	}
+	if ( class_exists( __NAMESPACE__ . '\Maintenance' ) ) {
+		( new Maintenance() )->init();
+	}
+	if ( is_admin() && class_exists( __NAMESPACE__ . '\CompatChecker' ) ) {
+		( new CompatChecker() )->init();
 	}
 	if ( class_exists( __NAMESPACE__ . '\ServerSessionGuard' ) ) {
 		$server_guard = new ServerSessionGuard();
@@ -106,6 +116,11 @@ register_activation_hook( __FILE__, function() {
 		'enable_multi_tab_sync'      => true,
 		'enable_activity_log'        => true,
 		'log_max_entries'            => 200,
+		'log_retention_days'         => 30,
+		'log_ip_mode'                => 'anonymized',
+		'log_ip_source'              => 'remote_addr',
+		'log_strip_query'            => true,
+		'delete_data_on_uninstall'   => true,
 		'strings_it'               => [
 			'modal_title'           => 'Sessione in scadenza per inattività',
 			'modal_message'         => 'Non abbiamo rilevato alcuna attività di recente. Per motivi di sicurezza, verrai disconnesso automaticamente.',
@@ -137,11 +152,15 @@ register_activation_hook( __FILE__, function() {
 	if ( ! get_option( 'wpinact_settings' ) ) {
 		update_option( 'wpinact_settings', $default_options );
 	}
+	if ( class_exists( __NAMESPACE__ . '\\Maintenance' ) ) {
+		Maintenance::ensure_cron();
+	}
 } );
 
 /**
  * Deattivazione pulita.
  */
 register_deactivation_hook( __FILE__, function() {
-	// Mantiene le impostazioni salvate
+	// Mantiene le impostazioni salvate, ferma solo la pulizia pianificata
+	wp_clear_scheduled_hook( 'wpinact_purge_logs_event' );
 } );

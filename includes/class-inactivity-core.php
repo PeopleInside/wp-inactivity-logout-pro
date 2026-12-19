@@ -138,18 +138,21 @@ class Core {
             'logoutUrl'                 => wp_logout_url( $login_redirect_url ),
             'loginRedirectUrl'          => $login_redirect_url,
             'nonce'                     => wp_create_nonce( 'wpinact_session_nonce' ),
+            'loginAgainUrl'             => self::get_login_again_url( $current_page_url ),
             'strings'                   => [
-                'modalTitle'          => esc_html( $strings['modal_title'] ?? '' ),
-                'modalMessage'        => esc_html( $strings['modal_message'] ?? '' ),
-                'countdownLabel'      => esc_html( $strings['countdown_label'] ?? '' ),
-                'btnStayLogin'        => esc_html( $strings['btn_stay_login'] ?? '' ),
-                'btnLogoutNow'        => esc_html( $strings['btn_logout_now'] ?? '' ),
-                'tabAlertTitle'       => esc_html( ! empty( $strings['tab_alert_title'] ) ? $strings['tab_alert_title'] : ( 'it' === $lang ? 'Sessione in scadenza!' : 'Session Expiring!' ) ),
-                'loggedoutPopupTitle' => esc_html( ! empty( $strings['loggedout_popup_title'] ) ? $strings['loggedout_popup_title'] : ( 'it' === $lang ? 'Sessione scaduta' : 'Session Expired' ) ),
-                'loggedoutNotice'     => esc_html( ! empty( $strings['loggedout_notice'] ) ? $strings['loggedout_notice'] : ( 'it' === $lang ? 'Sei stato disconnesso per inattività prolungata.' : 'You have been logged out due to extended inactivity.' ) ),
-                'closedTabNotice'     => esc_html( ! empty( $strings['closed_tab_notice'] ) ? $strings['closed_tab_notice'] : ( 'it' === $lang ? 'La tua sessione precedente è scaduta mentre la scheda era chiusa.' : 'Your previous session expired while your browser tab was closed.' ) ),
-                'btnLoginAgain'       => esc_html( ! empty( $strings['btn_login_again'] ) ? $strings['btn_login_again'] : ( 'it' === $lang ? 'Accedi di nuovo' : 'Log In Again' ) ),
-                'btnClosePopup'       => esc_html( ! empty( $strings['btn_close_popup'] ) ? $strings['btn_close_popup'] : ( 'it' === $lang ? 'Chiudi' : 'Close' ) ),
+                // Testi già sanitizzati al salvataggio; il JS li inserisce con textContent (nessun doppio escaping).
+                'modalTitle'          => (string) ( $strings['modal_title'] ?? '' ),
+                'modalMessage'        => (string) ( $strings['modal_message'] ?? '' ),
+                'countdownLabel'      => (string) ( $strings['countdown_label'] ?? '' ),
+                'btnStayLogin'        => (string) ( $strings['btn_stay_login'] ?? '' ),
+                'btnLogoutNow'        => (string) ( $strings['btn_logout_now'] ?? '' ),
+                'tabAlertTitle'       => (string) ( ! empty( $strings['tab_alert_title'] ) ? $strings['tab_alert_title'] : ( 'it' === $lang ? 'Sessione in scadenza!' : 'Session Expiring!' ) ),
+                'loggedoutPopupTitle' => (string) ( ! empty( $strings['loggedout_popup_title'] ) ? $strings['loggedout_popup_title'] : ( 'it' === $lang ? 'Sessione scaduta' : 'Session Expired' ) ),
+                'loggedoutNotice'     => (string) ( ! empty( $strings['loggedout_notice'] ) ? $strings['loggedout_notice'] : ( 'it' === $lang ? 'Sei stato disconnesso per inattività prolungata.' : 'You have been logged out due to extended inactivity.' ) ),
+                'loggedoutManualNotice' => 'it' === $lang ? 'Ti sei disconnesso. Accedi di nuovo per continuare.' : 'You have logged out. Log in again to continue.',
+                'closedTabNotice'     => (string) ( ! empty( $strings['closed_tab_notice'] ) ? $strings['closed_tab_notice'] : ( 'it' === $lang ? 'La tua sessione precedente è scaduta mentre la scheda era chiusa.' : 'Your previous session expired while your browser tab was closed.' ) ),
+                'btnLoginAgain'       => (string) ( ! empty( $strings['btn_login_again'] ) ? $strings['btn_login_again'] : ( 'it' === $lang ? 'Accedi di nuovo' : 'Log In Again' ) ),
+                'btnClosePopup'       => (string) ( ! empty( $strings['btn_close_popup'] ) ? $strings['btn_close_popup'] : ( 'it' === $lang ? 'Chiudi' : 'Close' ) ),
             ],
         ];
 
@@ -249,7 +252,7 @@ class Core {
         $redirect_type = $settings['redirect_type'] ?? 'login_notice';
 
         if ( 'custom_url' === $redirect_type && ! empty( $settings['custom_redirect_url'] ) ) {
-            return esc_url_raw( $settings['custom_redirect_url'] );
+            return add_query_arg( [ 'wpinact_status' => $status ], esc_url_raw( $settings['custom_redirect_url'] ) );
         }
 
         if ( 'front_page' === $redirect_type ) {
@@ -265,13 +268,22 @@ class Core {
         return add_query_arg( [ 'wpinact_status' => $status ], $login_url );
     }
 
+    /**
+     * URL del pulsante "Accedi di nuovo": sempre la schermata di login (con ritorno alla pagina), indipendente dal redirect configurato.
+     */
+    public static function get_login_again_url( $return_url = '' ) {
+        $settings = self::get_settings();
+        $valid    = ! empty( $settings['return_to_last_page'] ) ? self::sanitize_return_url( (string) $return_url ) : '';
+        return '' !== $valid ? wp_login_url( $valid ) : wp_login_url();
+    }
+
     public static function get_settings() {
         $defaults = [
             'timeout_minutes'         => 30,
             'warning_minutes'         => 15,
             'enable_closed_tab_guard' => true,
             'enforce_area'            => 'all',
-            'selected_roles'          => [ 'administrator', 'editor', 'author', 'shop_manager', 'subscriber' ],
+            'selected_roles'          => [ 'administrator', 'editor', 'author', 'shop_manager', 'customer', 'subscriber' ],
             'redirect_type'           => 'login_notice',
             'custom_redirect_url'     => '',
             'return_to_last_page'     => true,
@@ -289,6 +301,11 @@ class Core {
             'enable_multi_tab_sync'       => true,
             'enable_activity_log'         => true,
             'log_max_entries'             => 200,
+            'log_retention_days'          => 30,
+            'log_ip_mode'                 => 'anonymized',
+            'log_ip_source'               => 'remote_addr',
+            'log_strip_query'             => true,
+            'delete_data_on_uninstall'    => true,
             'strings_it'              => [
                 'modal_title'           => 'Sessione in scadenza per inattività',
                 'modal_message'         => 'Non abbiamo rilevato alcuna attività di recente. Per motivi di sicurezza, verrai disconnesso automaticamente.',
