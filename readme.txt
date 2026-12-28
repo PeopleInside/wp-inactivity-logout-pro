@@ -4,7 +4,7 @@ Tags: logout, inactivity, security, session, closed tab, inactivity logout, auto
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 1.1.6
+Stable tag: 1.1.7
 License: MIT License
 License URI: https://github.com/PeopleInside/wp-inactivity-logout-pro/blob/main/LICENSE
 Plugin URI: https://github.com/PeopleInside/wp-inactivity-logout-pro
@@ -56,6 +56,11 @@ You use this software entirely at your own risk. The authors and contributors ar
 The activity log (optional) stores date/time, event, username, role, page URL and, depending on your settings, an anonymized/full/no IP address. Rows are deleted automatically after the configured retention (default 30 days). The plugin registers WordPress personal-data export/erase tools and a Privacy Policy suggestion, and removes its data on uninstall (configurable).
 
 == Changelog ==
+
+= 1.1.7 =
+* New: Audio alert loop is now enabled by default with a configurable minimum interval of 5 minutes (at least 5 minutes must pass between alert cycles).
+* New: Reduced default modal backdrop opacity to 35% with lighter blur so underlying page content remains visible, plus a new Backdrop Transparency/Opacity slider (0%–90%) in Settings.
+* New: Added "Test Popup" buttons in Settings to open a full-screen preview popup using live unsaved settings (design, colors, backdrop opacity, texts, countdown, and sound).
 
 = 1.1.6 =
 * Change: minimum required PHP version is now 8.3. Tested up to WordPress 7.2.

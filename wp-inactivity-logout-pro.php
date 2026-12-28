@@ -3,7 +3,7 @@
  * Plugin Name: WP Inactivity Logout Pro
  * Plugin URI: https://github.com/PeopleInside/wp-inactivity-logout-pro
  * Description: Automatic inactivity logout with closed-tab server-side protection, customizable countdown warning popup, and full bilingual support (IT/EN).
- * Version: 1.1.6
+ * Version: 1.1.7
  * Requires at least: 6.0
  * Requires PHP: 8.3
  * Update URI: https://github.com/PeopleInside/wp-inactivity-logout-pro
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Costanti principali del plugin
-define( 'WPINACT_VERSION', '1.1.6' );
+define( 'WPINACT_VERSION', '1.1.7' );
 define( 'WPINACT_PLUGIN_FILE', __FILE__ );
 define( 'WPINACT_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WPINACT_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
@@ -107,10 +107,12 @@ register_activation_hook( __FILE__, function() {
 		'popup_color_mode'           => 'auto',
 		'popup_light_theme'          => 'classic_blue',
 		'popup_dark_theme'           => 'dark_blue',
+		'backdrop_opacity'           => 35,
 		'enable_audio_alert'         => true,
 		'audio_sound_preset'         => 'soft_chime',
 		'audio_repeat_count'         => 3,
-		'enable_audio_loop'          => false,
+		'enable_audio_loop'          => true,
+		'audio_loop_interval_minutes'=> 5,
 		'enable_title_alert'         => true,
 		'enable_desktop_notification'=> false,
 		'enable_multi_tab_sync'      => true,

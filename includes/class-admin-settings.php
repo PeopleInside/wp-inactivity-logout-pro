@@ -185,6 +185,12 @@ class AdminSettings {
         $repeat_count = isset( $input['audio_repeat_count'] ) ? absint( $input['audio_repeat_count'] ) : 3;
         $clean['audio_repeat_count'] = max( 1, min( 10, $repeat_count ) );
 
+        $loop_interval = isset( $input['audio_loop_interval_minutes'] ) ? absint( $input['audio_loop_interval_minutes'] ) : 5;
+        $clean['audio_loop_interval_minutes'] = max( 5, min( 60, $loop_interval ) );
+
+        $backdrop_opacity = isset( $input['backdrop_opacity'] ) ? absint( $input['backdrop_opacity'] ) : ( isset( $existing['backdrop_opacity'] ) ? absint( $existing['backdrop_opacity'] ) : 35 );
+        $clean['backdrop_opacity'] = max( 0, min( 90, $backdrop_opacity ) );
+
         $valid_redirects = [ 'login_notice', 'front_page', 'custom_url' ];
         $raw_redirect    = $input['redirect_type'] ?? ( $existing['redirect_type'] ?? 'login_notice' );
         $clean['redirect_type'] = in_array( $raw_redirect, $valid_redirects, true ) ? $raw_redirect : 'login_notice';
@@ -554,15 +560,25 @@ class AdminSettings {
                                         <span><?php echo $is_it ? 'volte (consigliato: 3)' : 'times (recommended: 3)'; ?></span>
                                     </div>
                                 </div>
+                                <?php
+                                $current_loop_interval = max( 5, min( 60, (int) ( $settings['audio_loop_interval_minutes'] ?? 5 ) ) );
+                                ?>
                                 <div style="margin-top:12px;">
                                     <label for="enable_audio_loop">
                                         <input type="checkbox" id="enable_audio_loop" name="wpinact_settings[enable_audio_loop]" value="1" <?php checked( ! empty( $settings['enable_audio_loop'] ) ); ?> />
-                                        <strong><?php echo $is_it ? 'Ripeti in ciclo (loop) con pause silenziose finché la notifica è attiva' : 'Loop sound with silent pauses while the alert is active'; ?></strong>
+                                        <strong><?php echo $is_it ? 'Attiva loop dell’avviso sonoro (intervallo minimo 5 minuti)' : 'Enable audio alert loop (minimum 5-minute interval)'; ?></strong>
                                     </label>
+                                    <div style="margin:6px 0 0 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                        <label for="audio_loop_interval_minutes" style="font-weight:600;">
+                                            <?php echo $is_it ? 'Ripeti ogni:' : 'Repeat every:'; ?>
+                                        </label>
+                                        <input type="number" id="audio_loop_interval_minutes" name="wpinact_settings[audio_loop_interval_minutes]" value="<?php echo esc_attr( (string) $current_loop_interval ); ?>" min="5" max="60" step="1" class="small-text" />
+                                        <span><?php echo $is_it ? 'minuti (minimo obbligatorio: 5 minuti)' : 'minutes (minimum required: 5 minutes)'; ?></span>
+                                    </div>
                                     <p class="description" style="margin:4px 0 0 24px;">
                                         <?php echo $is_it
-                                            ? 'Esempio con 3 ripetizioni: riproduce il suono 3 volte, rimane muto per 3 intervalli, poi ripete 3 volte e così via fino al clic o al logout.'
-                                            : 'Example with 3 repetitions: plays 3 chimes, stays silent for 3 intervals, then plays 3 chimes again continuously until dismissed.'; ?>
+                                            ? 'Attivo di default. Dopo la sequenza iniziale di ripetizioni, devono passare almeno 5 minuti prima che l’avviso sonoro venga ripetuto (finché l’utente non risponde o non avviene il logout).'
+                                            : 'Enabled by default. After the initial chime sequence, at least 5 minutes must pass before the audio alert repeats (until dismissed or logged out).'; ?>
                                     </p>
                                 </div>
 
@@ -644,7 +660,7 @@ class AdminSettings {
                             </div>
 
                             <h3><?php echo $is_it ? 'Sfondo &amp; Colori Dark Mode (es. Blu Scuro / Arancione Scuro)' : 'Dark Mode Background &amp; Accent Colors'; ?></h3>
-                            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;">
+                            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;margin-bottom:22px;">
                                 <?php foreach ( $dark_themes as $theme_key => $theme_info ) : ?>
                                     <label style="display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #c3c4c7;border-radius:8px;padding:10px 12px;cursor:pointer;">
                                         <input type="radio" class="wpinact-preview-trigger" name="wpinact_settings[popup_dark_theme]" value="<?php echo esc_attr( $theme_key ); ?>" <?php checked( ( $settings['popup_dark_theme'] ?? 'dark_blue' ) === $theme_key ); ?> />
@@ -656,18 +672,55 @@ class AdminSettings {
                                     </label>
                                 <?php endforeach; ?>
                             </div>
+
+                            <?php
+                            $current_backdrop_opacity = isset( $settings['backdrop_opacity'] ) ? max( 0, min( 90, (int) $settings['backdrop_opacity'] ) ) : 35;
+                            $current_transparency_pct = 100 - $current_backdrop_opacity;
+                            ?>
+                            <h3><?php echo $is_it ? 'Trasparenza dello Sfondo Esterno (fuori dal popup)' : 'Backdrop Transparency (outside the popup)'; ?></h3>
+                            <div style="background:#fff;border:1px solid #c3c4c7;border-radius:8px;padding:14px 16px;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
+                                    <label for="backdrop_opacity" style="font-weight:600;">
+                                        <?php echo $is_it ? 'Opacità sfondo dietro il popup:' : 'Backdrop opacity behind popup:'; ?>
+                                    </label>
+                                    <span id="wpinact-backdrop-opacity-readout" style="font-weight:600;color:#2271b1;">
+                                        <?php
+                                        echo esc_html(
+                                            $is_it
+                                                ? sprintf( 'Opacità: %d%% (Trasparenza: %d%%)', $current_backdrop_opacity, $current_transparency_pct )
+                                                : sprintf( 'Opacity: %d%% (Transparency: %d%%)', $current_backdrop_opacity, $current_transparency_pct )
+                                        );
+                                        ?>
+                                    </span>
+                                </div>
+                                <input type="range" id="backdrop_opacity" name="wpinact_settings[backdrop_opacity]" min="0" max="90" step="5" value="<?php echo esc_attr( (string) $current_backdrop_opacity ); ?>" style="width:100%;max-width:460px;cursor:pointer;" />
+                                <p class="description" style="margin:6px 0 0;">
+                                    <?php echo $is_it
+                                        ? '0% = sfondo completamente trasparente (nessuna sfocatura), 35% = predefinito (lascia intravedere la pagina), 90% = molto opaco. Non si applica al layout "Banner Basso".'
+                                        : '0% = completely transparent (no blur), 35% = default (keeps page content visible behind), 90% = very opaque. Does not apply to "Bottom Bar" layout.'; ?>
+                                </p>
+                                <div style="margin-top:12px;">
+                                    <button type="button" class="button button-secondary wpinact-open-test-popup">
+                                        <span class="dashicons dashicons-visibility" style="vertical-align:text-top;margin-right:4px;"></span>
+                                        <?php echo $is_it ? 'Apri Popup di Prova' : 'Open Test Popup'; ?>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- ANTEPRIMA LIVE -->
                         <div style="position:sticky;top:40px;">
-                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:10px;flex-wrap:wrap;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
                                 <h3 style="margin:0;"><?php echo $is_it ? 'Anteprima Live Popup' : 'Live Popup Preview'; ?></h3>
-                                <div style="display:flex;gap:6px;">
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
                                     <button type="button" id="wpinact-preview-state-warning" class="button button-primary button-small">
                                         <?php echo $is_it ? 'Avviso Countdown' : 'Countdown Warning'; ?>
                                     </button>
                                     <button type="button" id="wpinact-preview-state-loggedout" class="button button-secondary button-small">
                                         <?php echo $is_it ? 'Sessione Scaduta' : 'Session Expired'; ?>
+                                    </button>
+                                    <button type="button" class="button button-secondary button-small wpinact-open-test-popup">
+                                        <?php echo $is_it ? 'Prova Popup' : 'Test Popup'; ?>
                                     </button>
                                 </div>
                             </div>
@@ -1092,11 +1145,15 @@ class AdminSettings {
                     <?php endif; ?>
                 </div>
 
-                <div style="margin-top:25px;padding-top:15px;border-top:1px solid #dcdcde;">
+                <div style="margin-top:25px;padding-top:15px;border-top:1px solid #dcdcde;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                     <?php
                     $btn_label = $is_it ? 'Salva Modifiche' : 'Save Changes';
                     submit_button( esc_html( $btn_label ), 'primary', 'submit', false );
                     ?>
+                    <button type="button" class="button button-secondary wpinact-open-test-popup">
+                        <span class="dashicons dashicons-visibility" style="vertical-align:text-top;margin-right:4px;"></span>
+                        <?php echo esc_html( $is_it ? 'Prova Popup' : 'Test Popup' ); ?>
+                    </button>
                 </div>
             </form>
 
@@ -1283,6 +1340,55 @@ class AdminSettings {
                 return '<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>';
             }
 
+            var backdropOpacityInput = document.getElementById('backdrop_opacity');
+            var backdropOpacityReadout = document.getElementById('wpinact-backdrop-opacity-readout');
+            var audioLoopInput = document.getElementById('audio_loop_interval_minutes');
+
+            if (audioLoopInput) {
+                var msgLoopMin = isIt
+                    ? "L'intervallo di loop dell'avviso sonoro deve essere di almeno 5 minuti."
+                    : "The audio alert loop interval must be at least 5 minutes.";
+                function validateAudioLoopInterval() {
+                    var val = parseInt(audioLoopInput.value, 10);
+                    if (!isNaN(val) && val < 5) {
+                        audioLoopInput.setCustomValidity(msgLoopMin);
+                    } else if (!isNaN(val) && val > 60) {
+                        audioLoopInput.setCustomValidity(isIt ? "Valore massimo consentito: 60 minuti." : "Maximum allowed value: 60 minutes.");
+                    } else {
+                        audioLoopInput.setCustomValidity('');
+                    }
+                }
+                audioLoopInput.addEventListener('input', validateAudioLoopInterval);
+                audioLoopInput.addEventListener('change', validateAudioLoopInterval);
+                validateAudioLoopInterval();
+            }
+
+            function getBackdropOpacityValue() {
+                if (!backdropOpacityInput) return 35;
+                var val = parseInt(backdropOpacityInput.value, 10);
+                if (isNaN(val)) return 35;
+                return Math.max(0, Math.min(90, val));
+            }
+
+            function applyBackdropOpacityToOverlay(overlayEl, opacityPct) {
+                if (!overlayEl) return;
+                overlayEl.style.setProperty('--wpinact-backdrop-opacity', (opacityPct / 100).toFixed(2));
+                if (opacityPct === 0) {
+                    overlayEl.style.setProperty('--wpinact-backdrop-blur', '0px');
+                } else {
+                    overlayEl.style.removeProperty('--wpinact-backdrop-blur');
+                }
+            }
+
+            function updateBackdropReadout() {
+                if (!backdropOpacityReadout) return;
+                var op = getBackdropOpacityValue();
+                var tr = 100 - op;
+                backdropOpacityReadout.textContent = isIt
+                    ? ('Opacità: ' + op + '% (Trasparenza: ' + tr + '%)')
+                    : ('Opacity: ' + op + '% (Transparency: ' + tr + '%)');
+            }
+
             function updateLivePreview() {
                 if (!previewOverlay) return;
                 var design = getCheckedVal('popup_design', 'classic_card');
@@ -1301,6 +1407,9 @@ class AdminSettings {
                     'wpinact-design-' + design + ' ' +
                     'wpinact-mode-' + mode + ' ' +
                     'wpinact-theme-' + theme;
+
+                applyBackdropOpacityToOverlay(previewOverlay, getBackdropOpacityValue());
+                updateBackdropReadout();
 
                 var titleEl = document.getElementById('wpinact-preview-title');
                 var msgEl = document.getElementById('wpinact-preview-message');
@@ -1326,6 +1435,11 @@ class AdminSettings {
             previewTriggers.forEach(function(input) {
                 input.addEventListener('change', updateLivePreview);
             });
+
+            if (backdropOpacityInput) {
+                backdropOpacityInput.addEventListener('input', updateLivePreview);
+                backdropOpacityInput.addEventListener('change', updateLivePreview);
+            }
 
             if (btnStateWarning && btnStateLoggedOut) {
                 btnStateWarning.addEventListener('click', function() {
@@ -1366,38 +1480,229 @@ class AdminSettings {
                 osc.stop(now + duration + 0.02);
             }
 
-            if (testSoundBtn && presetSelect) {
-                testSoundBtn.addEventListener('click', function() {
-                    var AudioCtx = window.AudioContext || window.webkitAudioContext;
-                    if (!AudioCtx) return;
-                    try {
-                        if (!previewAudioCtx) {
-                            previewAudioCtx = new AudioCtx();
-                        }
-                        if (previewAudioCtx.state === 'suspended') {
-                            previewAudioCtx.resume();
-                        }
-                        var preset = presetSelect.value || 'soft_chime';
-                        if (preset === 'warm_bell') {
-                            playPreviewTone(previewAudioCtx, 440.0, 440.0, 0.0, 0.55, 'sine', 0.07);
-                            playPreviewTone(previewAudioCtx, 659.25, 659.25, 0.04, 0.50, 'sine', 0.035);
-                        } else if (preset === 'gentle_marimba') {
-                            playPreviewTone(previewAudioCtx, 392.0, 392.0, 0.0, 0.22, 'triangle', 0.07);
-                            playPreviewTone(previewAudioCtx, 587.33, 587.33, 0.18, 0.30, 'sine', 0.06);
-                        } else if (preset === 'calm_droplet') {
-                            playPreviewTone(previewAudioCtx, 698.46, 523.25, 0.0, 0.32, 'sine', 0.065);
-                            playPreviewTone(previewAudioCtx, 523.25, 523.25, 0.22, 0.28, 'sine', 0.04);
-                        } else if (preset === 'classic_chime') {
-                            playPreviewTone(previewAudioCtx, 587.33, 587.33, 0.0, 0.16, 'sine', 0.07);
-                            playPreviewTone(previewAudioCtx, 880.0, 880.0, 0.15, 0.32, 'sine', 0.07);
-                        } else {
-                            playPreviewTone(previewAudioCtx, 523.25, 523.25, 0.0, 0.24, 'sine', 0.06);
-                            playPreviewTone(previewAudioCtx, 659.25, 659.25, 0.14, 0.28, 'sine', 0.055);
-                            playPreviewTone(previewAudioCtx, 783.99, 783.99, 0.28, 0.36, 'sine', 0.045);
-                        }
-                    } catch (e) {}
-                });
+            function playSelectedPreviewSound() {
+                var AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                try {
+                    if (!previewAudioCtx) {
+                        previewAudioCtx = new AudioCtx();
+                    }
+                    if (previewAudioCtx.state === 'suspended') {
+                        previewAudioCtx.resume();
+                    }
+                    var preset = (presetSelect && presetSelect.value) ? presetSelect.value : 'soft_chime';
+                    if (preset === 'warm_bell') {
+                        playPreviewTone(previewAudioCtx, 440.0, 440.0, 0.0, 0.55, 'sine', 0.07);
+                        playPreviewTone(previewAudioCtx, 659.25, 659.25, 0.04, 0.50, 'sine', 0.035);
+                    } else if (preset === 'gentle_marimba') {
+                        playPreviewTone(previewAudioCtx, 392.0, 392.0, 0.0, 0.22, 'triangle', 0.07);
+                        playPreviewTone(previewAudioCtx, 587.33, 587.33, 0.18, 0.30, 'sine', 0.06);
+                    } else if (preset === 'calm_droplet') {
+                        playPreviewTone(previewAudioCtx, 698.46, 523.25, 0.0, 0.32, 'sine', 0.065);
+                        playPreviewTone(previewAudioCtx, 523.25, 523.25, 0.22, 0.28, 'sine', 0.04);
+                    } else if (preset === 'classic_chime') {
+                        playPreviewTone(previewAudioCtx, 587.33, 587.33, 0.0, 0.16, 'sine', 0.07);
+                        playPreviewTone(previewAudioCtx, 880.0, 880.0, 0.15, 0.32, 'sine', 0.07);
+                    } else {
+                        playPreviewTone(previewAudioCtx, 523.25, 523.25, 0.0, 0.24, 'sine', 0.06);
+                        playPreviewTone(previewAudioCtx, 659.25, 659.25, 0.14, 0.28, 'sine', 0.055);
+                        playPreviewTone(previewAudioCtx, 783.99, 783.99, 0.28, 0.36, 'sine', 0.045);
+                    }
+                } catch (e) {}
             }
+
+            if (testSoundBtn && presetSelect) {
+                testSoundBtn.addEventListener('click', playSelectedPreviewSound);
+            }
+
+            // Full-screen Test Popup in wp-admin
+            var testPopupButtons = document.querySelectorAll('.wpinact-open-test-popup');
+            var activeTestOverlay = null;
+            var activeTestBanner = null;
+            var activeTestInterval = null;
+            var TEST_RING_CIRCUMFERENCE = 326.73;
+
+            function readFormString(key, fallback) {
+                var lang = isIt ? 'it' : 'en';
+                var el = document.querySelector('[name="wpinact_settings[strings_' + lang + '][' + key + ']"]');
+                if (el && el.value && el.value.trim() !== '') {
+                    return el.value;
+                }
+                return fallback || '';
+            }
+
+            function closeTestPopup() {
+                if (activeTestInterval) {
+                    clearInterval(activeTestInterval);
+                    activeTestInterval = null;
+                }
+                if (activeTestOverlay && activeTestOverlay.parentNode) {
+                    activeTestOverlay.parentNode.removeChild(activeTestOverlay);
+                }
+                if (activeTestBanner && activeTestBanner.parentNode) {
+                    activeTestBanner.parentNode.removeChild(activeTestBanner);
+                }
+                activeTestOverlay = null;
+                activeTestBanner = null;
+                document.removeEventListener('keydown', onTestPopupKeydown);
+            }
+
+            function onTestPopupKeydown(e) {
+                if (e.key === 'Escape') {
+                    closeTestPopup();
+                }
+            }
+
+            function openTestPopup() {
+                closeTestPopup();
+
+                var design = getCheckedVal('popup_design', 'classic_card');
+                var mode = getCheckedVal('popup_color_mode', 'auto');
+                if (mode === 'auto') {
+                    mode = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+                }
+                var theme = mode === 'dark'
+                    ? getCheckedVal('popup_dark_theme', 'dark_blue')
+                    : getCheckedVal('popup_light_theme', 'classic_blue');
+                var opacityPct = getBackdropOpacityValue();
+                var isExpired = (previewState === 'loggedout');
+
+                var overlay = document.createElement('div');
+                overlay.id = 'wpinact-test-modal-overlay';
+                overlay.className =
+                    'wpinact-overlay wpinact-visible ' +
+                    (isExpired ? 'wpinact-state-loggedout' : 'wpinact-state-warning') + ' ' +
+                    'wpinact-design-' + design + ' ' +
+                    'wpinact-mode-' + mode + ' ' +
+                    'wpinact-theme-' + theme;
+                overlay.setAttribute('role', 'dialog');
+                overlay.setAttribute('aria-modal', design === 'bottom_bar' ? 'false' : 'true');
+                applyBackdropOpacityToOverlay(overlay, opacityPct);
+
+                overlay.innerHTML =
+                    '<div class="wpinact-modal-box">' +
+                        '<div class="wpinact-modal-header">' +
+                            '<div class="wpinact-modal-icon">' + getPreviewIconSvg(design, isExpired) + '</div>' +
+                            '<div class="wpinact-header-text">' +
+                                '<h2 id="wpinact-test-title" class="wpinact-title"></h2>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="wpinact-modal-body">' +
+                            '<p id="wpinact-test-message" class="wpinact-message"></p>' +
+                            '<div class="wpinact-countdown-container">' +
+                                '<span id="wpinact-test-countdown-label" class="wpinact-countdown-label"></span>' +
+                                '<div class="wpinact-ring-wrapper" aria-hidden="true">' +
+                                    '<svg class="wpinact-ring-svg" viewBox="0 0 120 120">' +
+                                        '<circle class="wpinact-ring-bg" cx="60" cy="60" r="52"></circle>' +
+                                        '<circle id="wpinact-test-ring-fg" class="wpinact-ring-fg" cx="60" cy="60" r="52"></circle>' +
+                                    '</svg>' +
+                                    '<div id="wpinact-test-ring-timer" class="wpinact-ring-timer">--:--</div>' +
+                                '</div>' +
+                                '<div class="wpinact-digital-blocks" aria-hidden="true">' +
+                                    '<span id="wpinact-test-digit-min" class="wpinact-digit-cell">--</span>' +
+                                    '<span class="wpinact-digit-sep">:</span>' +
+                                    '<span id="wpinact-test-digit-sec" class="wpinact-digit-cell">--</span>' +
+                                '</div>' +
+                                '<div id="wpinact-test-timer" class="wpinact-timer-display">--:--</div>' +
+                                '<div class="wpinact-progress-track">' +
+                                    '<div id="wpinact-test-progress" class="wpinact-progress-fill"></div>' +
+                                '</div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="wpinact-modal-footer">' +
+                            '<button type="button" id="wpinact-test-btn-secondary" class="wpinact-btn wpinact-btn-secondary"></button>' +
+                            '<button type="button" id="wpinact-test-btn-primary" class="wpinact-btn wpinact-btn-primary"></button>' +
+                        '</div>' +
+                    '</div>';
+
+                var banner = document.createElement('div');
+                banner.className = 'wpinact-test-banner';
+                var bannerText = document.createElement('span');
+                bannerText.textContent = isIt
+                    ? 'Popup di prova — nessuna disconnessione verrà eseguita'
+                    : 'Test popup — no logout will be performed';
+                var bannerClose = document.createElement('button');
+                bannerClose.type = 'button';
+                bannerClose.textContent = isIt ? 'Chiudi prova' : 'Close test';
+                bannerClose.addEventListener('click', closeTestPopup);
+                banner.appendChild(bannerText);
+                banner.appendChild(bannerClose);
+
+                document.body.appendChild(overlay);
+                document.body.appendChild(banner);
+                activeTestOverlay = overlay;
+                activeTestBanner = banner;
+
+                var titleEl = document.getElementById('wpinact-test-title');
+                var msgEl = document.getElementById('wpinact-test-message');
+                var labelEl = document.getElementById('wpinact-test-countdown-label');
+                var secBtn = document.getElementById('wpinact-test-btn-secondary');
+                var priBtn = document.getElementById('wpinact-test-btn-primary');
+
+                if (isExpired) {
+                    if (titleEl) titleEl.textContent = readFormString('loggedout_popup_title', previewStrings.loggedoutTitle);
+                    if (msgEl) msgEl.textContent = readFormString('loggedout_notice', previewStrings.loggedoutMessage);
+                    if (secBtn) secBtn.textContent = readFormString('btn_close_popup', previewStrings.btnClosePopup);
+                    if (priBtn) priBtn.textContent = readFormString('btn_login_again', previewStrings.btnLoginAgain);
+                } else {
+                    if (titleEl) titleEl.textContent = readFormString('modal_title', previewStrings.warningTitle);
+                    if (msgEl) msgEl.textContent = readFormString('modal_message', previewStrings.warningMessage);
+                    if (labelEl) labelEl.textContent = readFormString('countdown_label', isIt ? 'Disconnessione automatica tra:' : 'Automatic logout in:');
+                    if (secBtn) secBtn.textContent = readFormString('btn_logout_now', previewStrings.btnLogoutNow);
+                    if (priBtn) priBtn.textContent = readFormString('btn_stay_login', previewStrings.btnStayLogin);
+
+                    var tMin = timeoutInput ? parseInt(timeoutInput.value, 10) : 30;
+                    var wMin = warningInput ? parseInt(warningInput.value, 10) : 15;
+                    var totalSec = (!isNaN(tMin) && !isNaN(wMin) && wMin > 0 && tMin > wMin) ? (tMin - wMin) * 60 : 300;
+                    var remaining = totalSec;
+
+                    var timerEl = document.getElementById('wpinact-test-timer');
+                    var ringTimerEl = document.getElementById('wpinact-test-ring-timer');
+                    var ringFgEl = document.getElementById('wpinact-test-ring-fg');
+                    var digitMinEl = document.getElementById('wpinact-test-digit-min');
+                    var digitSecEl = document.getElementById('wpinact-test-digit-sec');
+                    var progEl = document.getElementById('wpinact-test-progress');
+
+                    function renderTestCountdown() {
+                        var mins = Math.floor(remaining / 60);
+                        var secs = remaining % 60;
+                        var mStr = (mins < 10 ? '0' : '') + mins;
+                        var sStr = (secs < 10 ? '0' : '') + secs;
+                        var fmt = mStr + ':' + sStr;
+                        if (timerEl) timerEl.textContent = fmt;
+                        if (ringTimerEl) ringTimerEl.textContent = fmt;
+                        if (digitMinEl) digitMinEl.textContent = mStr;
+                        if (digitSecEl) digitSecEl.textContent = sStr;
+                        var ratio = totalSec > 0 ? Math.max(0, Math.min(1, remaining / totalSec)) : 0;
+                        if (progEl) progEl.style.width = (ratio * 100) + '%';
+                        if (ringFgEl) ringFgEl.style.strokeDashoffset = String(TEST_RING_CIRCUMFERENCE * (1 - ratio));
+                    }
+
+                    renderTestCountdown();
+                    activeTestInterval = setInterval(function() {
+                        remaining = remaining > 0 ? remaining - 1 : totalSec;
+                        renderTestCountdown();
+                    }, 1000);
+
+                    var audioChk = document.getElementById('enable_audio_alert');
+                    if (audioChk && audioChk.checked) {
+                        playSelectedPreviewSound();
+                    }
+                }
+
+                if (secBtn) secBtn.addEventListener('click', closeTestPopup);
+                if (priBtn) priBtn.addEventListener('click', closeTestPopup);
+                overlay.addEventListener('click', function(e) {
+                    if (e.target === overlay) {
+                        closeTestPopup();
+                    }
+                });
+                document.addEventListener('keydown', onTestPopupKeydown);
+            }
+
+            testPopupButtons.forEach(function(btn) {
+                btn.addEventListener('click', openTestPopup);
+            });
 
             var logFilter = document.getElementById('wpinact-log-filter');
             if (logFilter) {

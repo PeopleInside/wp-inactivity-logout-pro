@@ -109,6 +109,8 @@ class Core {
         $popup_color_mode  = self::sanitize_choice( $settings['popup_color_mode'] ?? 'auto', [ 'light', 'dark', 'auto' ], 'auto' );
         $popup_light_theme = self::sanitize_choice( $settings['popup_light_theme'] ?? 'classic_blue', self::get_valid_light_themes(), 'classic_blue' );
         $popup_dark_theme  = self::sanitize_choice( $settings['popup_dark_theme'] ?? 'dark_blue', self::get_valid_dark_themes(), 'dark_blue' );
+        $backdrop_opacity  = isset( $settings['backdrop_opacity'] ) ? max( 0, min( 90, (int) $settings['backdrop_opacity'] ) ) : 35;
+        $audio_loop_mins   = isset( $settings['audio_loop_interval_minutes'] ) ? max( 5, min( 60, (int) $settings['audio_loop_interval_minutes'] ) ) : 5;
 
         $data = [
             'locale'                     => $locale,
@@ -123,6 +125,7 @@ class Core {
             'audioSoundPreset'           => $audio_sound_preset,
             'audioRepeatCount'           => $audio_repeat_count,
             'enableAudioLoop'            => ! empty( $settings['enable_audio_loop'] ),
+            'audioLoopIntervalMinutes'   => $audio_loop_mins,
             'enableTitleAlert'           => ! empty( $settings['enable_title_alert'] ),
             'enableDesktopNotification'  => ! empty( $settings['enable_desktop_notification'] ),
             'disableLogoutRedirect'      => ! empty( $settings['disable_logout_redirect'] ),
@@ -131,6 +134,7 @@ class Core {
             'popupColorMode'             => $popup_color_mode,
             'popupLightTheme'            => $popup_light_theme,
             'popupDarkTheme'             => $popup_dark_theme,
+            'backdropOpacity'            => $backdrop_opacity,
             'showLoggedOutImmediately'   => false,
             'loggedOutStatus'            => 'inactivity_logout',
             'ajaxUrl'                   => admin_url( 'admin-ajax.php' ),
@@ -292,10 +296,12 @@ class Core {
             'popup_color_mode'            => 'auto',
             'popup_light_theme'           => 'classic_blue',
             'popup_dark_theme'            => 'dark_blue',
+            'backdrop_opacity'            => 35,
             'enable_audio_alert'          => true,
             'audio_sound_preset'          => 'soft_chime',
             'audio_repeat_count'          => 3,
-            'enable_audio_loop'           => false,
+            'enable_audio_loop'           => true,
+            'audio_loop_interval_minutes' => 5,
             'enable_title_alert'          => true,
             'enable_desktop_notification' => false,
             'enable_multi_tab_sync'       => true,

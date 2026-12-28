@@ -36,12 +36,34 @@ class Maintenance {
 		wp_clear_scheduled_hook( self::CRON_HOOK );
 	}
 
-	/** Migrazione una tantum: elimina il vecchio timestamp per-utente. */
+	/** Migrazione una tantum: elimina il vecchio timestamp per-utente e aggiorna i default 1.1.7. */
 	public function maybe_upgrade() {
-		if ( get_option( self::DB_VERSION ) === WPINACT_VERSION ) {
+		$current_db_version = (string) get_option( self::DB_VERSION, '' );
+		if ( $current_db_version === WPINACT_VERSION ) {
 			return;
 		}
 		delete_metadata( 'user', 0, '_wpinact_last_activity', '', true );
+
+		// Migrazione una tantum per la 1.1.7: loop audio ogni 5 min attivo di default e sfondo più trasparente.
+		if ( '' === $current_db_version || version_compare( $current_db_version, '1.1.7', '<' ) ) {
+			$saved_settings = get_option( 'wpinact_settings', null );
+			if ( is_array( $saved_settings ) ) {
+				$updated = false;
+				if ( ! array_key_exists( 'audio_loop_interval_minutes', $saved_settings ) ) {
+					$saved_settings['enable_audio_loop']           = true;
+					$saved_settings['audio_loop_interval_minutes'] = 5;
+					$updated                                       = true;
+				}
+				if ( ! array_key_exists( 'backdrop_opacity', $saved_settings ) ) {
+					$saved_settings['backdrop_opacity'] = 35;
+					$updated                            = true;
+				}
+				if ( $updated ) {
+					update_option( 'wpinact_settings', $saved_settings );
+				}
+			}
+		}
+
 		self::ensure_cron();
 		ActivityLogger::purge_expired();
 		update_option( self::DB_VERSION, WPINACT_VERSION, false );

@@ -1,15 +1,19 @@
 /**
- * WP Inactivity Logout Pro - Stili Modal & Banner (v1.1.6)
+ * WP Inactivity Logout Pro - Stili Modal & Banner (v1.1.7)
  *
  * 8 template distinti (incluso Banner Basso non bloccante), Light Mode (5 palette),
  * Dark Mode (5 palette tra cui Blu Scuro e Arancione Scuro), animazioni visive
- * di attenzione e supporto completo per l'anteprima live in wp-admin.
+ * di attenzione, opacità sfondo configurabile e supporto completo per anteprima/test in wp-admin.
  */
 
 .wpinact-overlay {
   /* Default Light Classic Blue Tokens */
-  --wpinact-backdrop: rgba(15, 23, 42, 0.72);
-  --wpinact-backdrop-blur: 6px;
+  --wpinact-backdrop-opacity: 0.35;
+  --wpinact-backdrop-r: 15;
+  --wpinact-backdrop-g: 23;
+  --wpinact-backdrop-b: 42;
+  --wpinact-backdrop: rgba(var(--wpinact-backdrop-r), var(--wpinact-backdrop-g), var(--wpinact-backdrop-b), var(--wpinact-backdrop-opacity));
+  --wpinact-backdrop-blur: 2px;
   --wpinact-bg: #ffffff;
   --wpinact-surface: #f8fafc;
   --wpinact-surface-border: #e2e8f0;
@@ -179,7 +183,10 @@
    ========================================================================== */
 
 .wpinact-overlay.wpinact-mode-dark {
-  --wpinact-backdrop: rgba(2, 6, 23, 0.82);
+  --wpinact-backdrop-r: 2;
+  --wpinact-backdrop-g: 6;
+  --wpinact-backdrop-b: 23;
+  --wpinact-backdrop: rgba(var(--wpinact-backdrop-r), var(--wpinact-backdrop-g), var(--wpinact-backdrop-b), var(--wpinact-backdrop-opacity));
   --wpinact-shadow: 0 28px 60px -12px rgba(0, 0, 0, 0.65);
   --wpinact-text: #f8fafc;
   --wpinact-muted: #cbd5e1;
@@ -214,7 +221,10 @@
 
 /* Dark Orange (Arancione Scuro) */
 .wpinact-overlay.wpinact-mode-dark.wpinact-theme-dark_orange {
-  --wpinact-backdrop: rgba(15, 7, 2, 0.84);
+  --wpinact-backdrop-r: 15;
+  --wpinact-backdrop-g: 7;
+  --wpinact-backdrop-b: 2;
+  --wpinact-backdrop: rgba(var(--wpinact-backdrop-r), var(--wpinact-backdrop-g), var(--wpinact-backdrop-b), var(--wpinact-backdrop-opacity));
   --wpinact-bg: #261206;
   --wpinact-surface: #381b09;
   --wpinact-surface-border: rgba(251, 146, 60, 0.32);
@@ -588,7 +598,7 @@
 
 /* 1. Classic Card (Default) */
 .wpinact-design-classic_card {
-  --wpinact-backdrop-blur: 6px;
+  --wpinact-backdrop-blur: 2px;
 }
 .wpinact-design-classic_card .wpinact-modal-box {
   border-radius: 14px;
@@ -596,7 +606,7 @@
 
 /* 2. Modern Banner (Horizontal header + sleek pill timer + right-aligned actions) */
 .wpinact-design-modern_banner {
-  --wpinact-backdrop-blur: 4px;
+  --wpinact-backdrop-blur: 2px;
 }
 .wpinact-design-modern_banner .wpinact-modal-box {
   max-width: 520px;
@@ -647,10 +657,7 @@
 
 /* 3. Minimal Clean (Compact, subtle veil blur, crisp top accent bar) */
 .wpinact-design-minimal_clean {
-  --wpinact-backdrop-blur: 2px;
-}
-.wpinact-design-minimal_clean.wpinact-mode-light {
-  --wpinact-backdrop: rgba(15, 23, 42, 0.42);
+  --wpinact-backdrop-blur: 1px;
 }
 .wpinact-design-minimal_clean .wpinact-modal-box {
   max-width: 400px;
@@ -692,10 +699,13 @@
   padding: 10px 14px;
 }
 
-/* 4. Radial Ring (Cinema heavy blur + animated SVG Circular Progress Ring) */
+/* 4. Radial Ring (Soft blur + animated SVG Circular Progress Ring) */
 .wpinact-design-radial_ring {
-  --wpinact-backdrop: rgba(2, 6, 23, 0.78);
-  --wpinact-backdrop-blur: 14px;
+  --wpinact-backdrop-r: 2;
+  --wpinact-backdrop-g: 6;
+  --wpinact-backdrop-b: 23;
+  --wpinact-backdrop: rgba(var(--wpinact-backdrop-r), var(--wpinact-backdrop-g), var(--wpinact-backdrop-b), var(--wpinact-backdrop-opacity));
+  --wpinact-backdrop-blur: 4px;
 }
 .wpinact-design-radial_ring .wpinact-modal-box {
   max-width: 440px;
@@ -724,7 +734,7 @@
 
 /* 5. Split Hero (Two-column layout: colored gradient left column + content right column) */
 .wpinact-design-split_hero {
-  --wpinact-backdrop-blur: 10px;
+  --wpinact-backdrop-blur: 3px;
 }
 .wpinact-design-split_hero .wpinact-modal-box {
   max-width: 620px;
@@ -804,10 +814,10 @@
   margin: 28px auto;
 }
 
-/* 6. Digital Blocks (Security Console / Split MM : SS Blocks + Vignette Backdrop) */
+/* 6. Digital Blocks (Security Console / Split MM : SS Blocks + Soft Vignette Backdrop) */
 .wpinact-design-digital_blocks {
-  --wpinact-backdrop: radial-gradient(circle at center, rgba(15, 23, 42, 0.55) 0%, rgba(2, 6, 23, 0.88) 100%);
-  --wpinact-backdrop-blur: 5px;
+  --wpinact-backdrop: radial-gradient(circle at center, rgba(15, 23, 42, calc(var(--wpinact-backdrop-opacity) * 0.7)) 0%, rgba(2, 6, 23, var(--wpinact-backdrop-opacity)) 100%);
+  --wpinact-backdrop-blur: 2px;
 }
 .wpinact-design-digital_blocks .wpinact-modal-box {
   max-width: 470px;
@@ -848,9 +858,9 @@
   border-radius: 6px;
 }
 
-/* 7. Floating Glass (Frosted translucent glass + heavy backdrop blur + pill buttons) */
+/* 7. Floating Glass (Frosted translucent glass + gentle backdrop blur + pill buttons) */
 .wpinact-design-floating_glass {
-  --wpinact-backdrop-blur: 20px;
+  --wpinact-backdrop-blur: 4px;
 }
 .wpinact-design-floating_glass .wpinact-modal-box {
   max-width: 470px;
@@ -1056,25 +1066,50 @@
 .wpinact-preview-bg-sample {
   position: absolute;
   inset: 0;
-  padding: 24px;
+  padding: 20px;
   pointer-events: none;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  opacity: 0.72;
+  gap: 10px;
+  opacity: 0.92;
+  background: linear-gradient(135deg, #e0f2fe 0%, #f8fafc 45%, #fef3c7 100%);
 }
 
 .wpinact-preview-bg-bar {
   height: 14px;
   border-radius: 6px;
-  background: #cbd5e1;
+  background: #64748b;
+  opacity: 0.45;
 }
 
 .wpinact-preview-bg-card {
-  height: 70px;
+  height: 68px;
   border-radius: 10px;
   background: #ffffff;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #94a3b8;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+
+.wpinact-preview-bg-card::before,
+.wpinact-preview-bg-card::after {
+  content: "";
+  height: 10px;
+  border-radius: 4px;
+  background: #334155;
+  opacity: 0.35;
+}
+
+.wpinact-preview-bg-card::before {
+  width: 65%;
+}
+
+.wpinact-preview-bg-card::after {
+  width: 88%;
 }
 
 .wpinact-preview-stage .wpinact-overlay.wpinact-is-preview {
@@ -1097,4 +1132,46 @@
 
 .wpinact-preview-stage .wpinact-overlay.wpinact-is-preview .wpinact-modal-icon {
   animation: none;
+}
+
+/* Badge mostrato nel popup di prova in wp-admin */
+.wpinact-test-banner {
+  position: fixed;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100000000;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.wpinact-test-banner button {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border: none;
+  border-radius: 9999px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wpinact-test-banner button:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+@media (max-width: 782px) {
+  .wpinact-test-banner {
+    top: 56px;
+  }
 }

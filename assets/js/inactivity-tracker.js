@@ -3,12 +3,12 @@
  *
  * Gestisce il conteggio di inattività, la sincronizzazione keepalive verso il server
  * durante l'attività reale, la riproduzione audio sbloccata su user gesture con suoni locali,
- * ripetizioni configurabili e loop con pause silenziose, avviso visivo sulla barra del titolo
+ * ripetizioni configurabili e loop con intervallo minimo di 5 minuti, avviso visivo sulla barra del titolo
  * (anche su iframe same-origin come WordPress Playground), 8 design popup/banner
- * Light/Dark (default auto) e modalità opzionale senza redirect.
+ * Light/Dark (default auto), opacità sfondo configurabile e modalità opzionale senza redirect.
  *
  * @package WPInactivityLogoutPro
- * @version 1.1.6
+ * @version 1.1.7
  * @author  PeopleInside
  */
 
@@ -26,7 +26,10 @@
   const serverSyncIntervalMs = Math.max(15000, parseInt(config.serverSyncIntervalMs, 10) || 60000);
   const audioRepeatCount = Math.max(1, Math.min(10, parseInt(config.audioRepeatCount, 10) || 3));
   const audioSoundPreset = typeof config.audioSoundPreset === 'string' ? config.audioSoundPreset : 'soft_chime';
-  const enableAudioLoop = Boolean(config.enableAudioLoop);
+  const enableAudioLoop = config.enableAudioLoop !== false;
+  const MIN_AUDIO_LOOP_MINUTES = 5;
+  const audioLoopIntervalMinutes = Math.max(MIN_AUDIO_LOOP_MINUTES, Math.min(60, parseInt(config.audioLoopIntervalMinutes, 10) || MIN_AUDIO_LOOP_MINUTES));
+  const audioLoopIntervalMs = audioLoopIntervalMinutes * 60 * 1000;
   const enableTitleAlert = config.enableTitleAlert !== false;
   const enableDesktopNotification = Boolean(config.enableDesktopNotification);
   const disableLogoutRedirect = Boolean(config.disableLogoutRedirect);
@@ -35,6 +38,8 @@
   const popupColorMode = typeof config.popupColorMode === 'string' ? config.popupColorMode : 'auto';
   const popupLightTheme = typeof config.popupLightTheme === 'string' ? config.popupLightTheme : 'classic_blue';
   const popupDarkTheme = typeof config.popupDarkTheme === 'string' ? config.popupDarkTheme : 'dark_blue';
+  const rawBackdropOpacity = parseInt(config.backdropOpacity, 10);
+  const backdropOpacity = Number.isNaN(rawBackdropOpacity) ? 35 : Math.max(0, Math.min(90, rawBackdropOpacity));
 
   const RING_CIRCUMFERENCE = 326.73;
 
@@ -58,6 +63,8 @@
   // Audio state (pre-unlocked on first user gesture to bypass browser autoplay restrictions)
   let sharedAudioCtx = null;
   let audioLoopInterval = null;
+  let audioLoopTimeout = null;
+  let lastAudioCycleEndTime = 0;
   let activeDesktopNotification = null;
 
   // Title alert state (supports nested same-origin iframes such as WordPress Playground)
@@ -236,11 +243,46 @@
       clearInterval(audioLoopInterval);
       audioLoopInterval = null;
     }
+    if (audioLoopTimeout) {
+      clearTimeout(audioLoopTimeout);
+      audioLoopTimeout = null;
+    }
   }
 
-  function startAudioAlertSequence() {
-    stopAudioAlertSequence();
-    if (!config.enableAudioAlert) return;
+  function scheduleNextAudioLoop() {
+    if (!enableAudioLoop || !isModalVisible || isLoggingOut || isSessionExpiredState) {
+      return;
+    }
+    if (audioLoopTimeout) {
+      clearTimeout(audioLoopTimeout);
+      audioLoopTimeout = null;
+    }
+    const now = Date.now();
+    const elapsedSinceLastCycle = lastAudioCycleEndTime > 0 ? (now - lastAudioCycleEndTime) : 0;
+    const waitMs = Math.max(audioLoopIntervalMs, audioLoopIntervalMs - elapsedSinceLastCycle);
+    audioLoopTimeout = setTimeout(function () {
+      audioLoopTimeout = null;
+      if (!isModalVisible || isLoggingOut || isSessionExpiredState) {
+        stopAudioAlertSequence();
+        return;
+      }
+      // Sicurezza extra per schede in background: garantisce sempre almeno 5 minuti reali tra un ciclo e l'altro.
+      if (lastAudioCycleEndTime > 0 && (Date.now() - lastAudioCycleEndTime) < (MIN_AUDIO_LOOP_MINUTES * 60 * 1000)) {
+        scheduleNextAudioLoop();
+        return;
+      }
+      playAudioBurst();
+    }, waitMs);
+  }
+
+  function playAudioBurst() {
+    if (audioLoopInterval) {
+      clearInterval(audioLoopInterval);
+      audioLoopInterval = null;
+    }
+    if (!config.enableAudioAlert || !isModalVisible || isLoggingOut || isSessionExpiredState) {
+      return;
+    }
 
     const repeatDelayMs = 2400;
     let beatIndex = 0;
@@ -248,7 +290,9 @@
     // Primo suono immediato (beat 0)
     playPresetChime(audioSoundPreset);
 
-    if (audioRepeatCount <= 1 && !enableAudioLoop) {
+    if (audioRepeatCount <= 1) {
+      lastAudioCycleEndTime = Date.now();
+      scheduleNextAudioLoop();
       return;
     }
 
@@ -260,20 +304,22 @@
 
       beatIndex += 1;
 
-      if (enableAudioLoop) {
-        // Esegue N cicli sonori seguiti da N cicli silenziosi finché la notifica è attiva
-        const cyclePos = beatIndex % (audioRepeatCount * 2);
-        if (cyclePos < audioRepeatCount) {
-          playPresetChime(audioSoundPreset);
-        }
+      if (beatIndex < audioRepeatCount) {
+        playPresetChime(audioSoundPreset);
       } else {
-        if (beatIndex < audioRepeatCount) {
-          playPresetChime(audioSoundPreset);
-        } else {
-          stopAudioAlertSequence();
-        }
+        clearInterval(audioLoopInterval);
+        audioLoopInterval = null;
+        lastAudioCycleEndTime = Date.now();
+        scheduleNextAudioLoop();
       }
     }, repeatDelayMs);
+  }
+
+  function startAudioAlertSequence() {
+    stopAudioAlertSequence();
+    if (!config.enableAudioAlert) return;
+    lastAudioCycleEndTime = 0;
+    playAudioBurst();
   }
 
   function getAccessibleTitleDocuments() {
@@ -462,6 +508,14 @@
       'wpinact-design-' + popupDesign + ' ' +
       'wpinact-mode-' + mode + ' ' +
       'wpinact-theme-' + theme;
+
+    const opacityRatio = (backdropOpacity / 100).toFixed(2);
+    overlay.style.setProperty('--wpinact-backdrop-opacity', opacityRatio);
+    if (backdropOpacity === 0) {
+      overlay.style.setProperty('--wpinact-backdrop-blur', '0px');
+    } else {
+      overlay.style.removeProperty('--wpinact-backdrop-blur');
+    }
   }
 
   if (popupColorMode === 'auto' && window.matchMedia) {

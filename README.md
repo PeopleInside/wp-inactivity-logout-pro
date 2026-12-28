@@ -20,10 +20,10 @@ Unlike traditional plugins that only work via JavaScript while the browser tab i
 
 - **Continuous Activity Detection**: No premature popups or WordPress `wp-auth-check` session-expired prompts while the user is actively working.
 - **Customizable Warning & Countdown**: Set the logout time (e.g., 30 min) and the countdown warning (e.g., after 15 min).
-- **8 Popup & Banner Designs + Auto Dark Mode**: Pick from 8 distinct popup and non-blocking bottom-bar layouts (with distinct icons, circular/digital timers, and backdrop blur levels), defaulting to Auto OS Light/Dark mode with customizable White Template and Dark Mode palettes (including Dark Blue and Dark Orange).
+- **8 Popup & Banner Designs + Auto Dark Mode & Backdrop Transparency**: Pick from 8 distinct popup and non-blocking bottom-bar layouts (with distinct icons, circular/digital timers, and softer backdrop blur), defaulting to Auto OS Light/Dark mode with customizable White Template and Dark Mode palettes, adjustable backdrop opacity (default 35%, 0%–90%), and a full-screen **Test Popup** button in Settings.
 - **Return to Previous Page on Re-Login**: Automatically redirects users back to the exact screen they were on after signing back in from the session-expired screen.
 - **Optional Popup-Only Logout (No Redirect)**: Optional setting (disabled by default) to display a logged-out popup without redirecting away from the page.
-- **Local Gentle Audio Alerts & Loop Mode**: Choose from 5 built-in non-stressful local sound presets, preview them in Settings, configure repeat count (default: 3 times), and optionally enable cyclic audio/silence looping until dismissed.
+- **Local Gentle Audio Alerts & 5-Minute Loop Mode**: Choose from 5 built-in non-stressful local sound presets, preview them in Settings, configure repeat count (default: 3 times), and repeat in loop every 5–60 minutes (enabled by default, enforcing a minimum 5-minute pause between cycles).
 - **Tab Title & Desktop Alerts**: Flashes the browser tab title (including same-origin iframe environments like WordPress Playground) without altering the site favicon, with optional Desktop Browser Notifications.
 - **Disable with 0**: Set warning minutes to 0 to completely disable the popup and perform a direct logout.
 - **Validity Check**: The warning value cannot be greater than or equal to the total logout time.
