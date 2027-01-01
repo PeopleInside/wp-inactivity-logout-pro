@@ -1,0 +1,47 @@
+name: WordPress Plugin Security Audit
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  schedule:
+    # Esegue il controllo automaticamente ogni lunedì alle 00:00 UTC
+    - cron: '0 0 * * 1'
+
+jobs:
+  security-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout codice
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 'latest'
+          coverage: none
+
+      - name: Controllo sicurezza dipendenze PHP (se esiste composer.json)
+        if: hashFiles('composer.json') != ''
+        run: |
+          composer update --no-progress --no-interaction --prefer-dist
+          composer audit --format=json --no-interaction
+        continue-on-error: true
+
+      - name: Setup Node.js (per eventuali dipendenze JS)
+        if: hashFiles('package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'latest'
+
+      - name: Controllo sicurezza dipendenze JS (se esiste package.json)
+        if: hashFiles('package.json') != ''
+        run: npm audit --audit-level=high
+        continue-on-error: true
+
+      - name: Controllo sintassi PHP di base (Linting)
+        run: |
+          echo "Esecuzione controllo sintassi PHP..."
+          find . -name "*.php" -not -path "./vendor/*" -not -path "./node_modules/*" -exec php -l {} \; | grep -v "No syntax errors detected" || true
+        continue-on-error: true
